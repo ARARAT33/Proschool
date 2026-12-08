@@ -148,3 +148,55 @@ test('P2P Collab starter code executes cleanly via multi-language runner', async
   assert.deepEqual(res.stderr, []);
   assert.deepEqual(res.stdout, ['Mesh room proschool-mesh-01: 4 peers, checksum=10']);
 });
+
+test('Teams multi-channel creation, message scoping, and peer media flags sync cleanly', () => {
+  const peer = {
+    id: 'node-teams',
+    name: 'Aram',
+    fingerprint: 'PRO-9999-AAAA',
+    transport: 'broadcast' as const,
+    role: 'host' as const,
+    joinedAt: 1000,
+    lastSeen: 1000,
+  };
+  let state = createInitialCollabState('team-room', peer);
+  assert.ok(state.channels.some((c) => c.id === 'ai-ml-lab'));
+
+  state = applyCollabEvent(state, {
+    eventId: 'ch-1',
+    type: 'channel:create',
+    channel: { id: 'rust-core', name: 'rust-core', topic: 'Zero-copy systems', kind: 'text' },
+  });
+  assert.ok(state.channels.some((c) => c.id === 'rust-core'));
+
+  state = applyCollabEvent(state, {
+    eventId: 'msg-ch-1',
+    type: 'chat:message',
+    message: {
+      id: 'm-rust',
+      channelId: 'rust-core',
+      peerId: peer.id,
+      peerName: peer.name,
+      fingerprint: peer.fingerprint,
+      text: 'Borrow checker verified!',
+      kind: 'text',
+      createdAt: 5000,
+      reactions: {},
+    },
+  });
+  const rustMsgs = state.messages.filter((m) => (m.channelId || 'general') === 'rust-core');
+  assert.equal(rustMsgs.length, 1);
+
+  state = applyCollabEvent(state, {
+    eventId: 'media-1',
+    type: 'peer:media',
+    peerId: peer.id,
+    micOn: true,
+    camOn: true,
+    screenSharing: true,
+    handRaised: true,
+  });
+  assert.equal(state.peers[peer.id].micOn, true);
+  assert.equal(state.peers[peer.id].screenSharing, true);
+  assert.equal(state.peers[peer.id].handRaised, true);
+});

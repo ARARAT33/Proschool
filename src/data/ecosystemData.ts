@@ -428,12 +428,21 @@ const MENU_GROUPS: { group: string; section: EcosystemMenuItem['section']; subTa
     ],
   },
   {
-    group: 'Architecture Lab, Frontier Systems & Accessibility',
+    group: 'Algorithm Arena & POSIX Terminal (⌘J)',
+    section: 'arena',
+    items: [
+      'Two Sum & Hash Lookup Judge', 'Valid Bracket Stack Judge', 'Binary Search Lower-Bound',
+      'Kadane Max Subarray DP', 'LRU Cache O(1) LinkedHash', 'Shortest Path Grid BFS',
+      'Topological Sort DAG (Kahn)', 'Levenshtein Edit Distance DP',
+    ],
+  },
+  {
+    group: 'Architecture Lab, Cloud & Kubernetes Mesh',
     section: 'labs',
     items: [
-      'PRO-8 8-Bit Assembly CPU & RAM', 'WASM Binary Compiler & Live VM', 'Merkle SHA-256 Proof Tree Verifier',
-      'CRDT Vector Clock Causal Merge Lab', 'UART / SPI / I2C Bit-Timing Analyzer', 'Interactive AST Syntax Parser',
-      'Big-O Asymptotic Curve Lab', 'Regex Deterministic Automaton Graph',
+      'Kubernetes & Cloud Packet Flow Sim', 'TLS 1.3 + HTTP/2 Wire Inspector', 'DNS Recursive & gRPC Tracer',
+      'Chaos Engineering & Pod Kill/Heal', 'PRO-8 8-Bit Assembly CPU & RAM', 'WASM Binary Compiler & Live VM',
+      'Merkle SHA-256 Proof Tree Verifier', 'CRDT Vector Clock Causal Merge Lab',
     ],
   },
   {

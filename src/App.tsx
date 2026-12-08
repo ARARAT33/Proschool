@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AiStudio } from './components/AiStudio';
+import { AlgorithmArena } from './components/AlgorithmArena';
 import { CybersecurityLab } from './components/CybersecurityLab';
 import { EcosystemHub, type EcosystemSubTab } from './components/EcosystemHub';
 import { EcosystemMegaDrawer } from './components/EcosystemMegaDrawer';
 import { EmbedVault } from './components/EmbedVault';
 import { HeaderNav } from './components/HeaderNav';
-import { InnovationLab } from './components/InnovationLab';
+import { InnovationLab, type LabTab } from './components/InnovationLab';
 import { LearningCenter } from './components/LearningCenter';
 import { MegaFooter } from './components/MegaFooter';
 import { P2PCollabStudio } from './components/P2PCollabStudio';
 import { PlaygroundStudio } from './components/PlaygroundStudio';
 import { SearchModal } from './components/SearchModal';
+import { TerminalDrawer } from './components/TerminalDrawer';
 import { ToolsHub } from './components/ToolsHub';
 import { LANGUAGES_CATALOG } from './data/languagesCatalog';
 import { EMBED_VAULT_PACKAGES, SECURITY_MODULES } from './data/securityAndEmbeds';
@@ -21,6 +24,8 @@ import type {
   ProgrammingLanguage,
   SearchHit,
 } from './types/proschool';
+import { AI_CURRICULUM_MODULES } from './utils/aiStudioEngine';
+import { ARENA_PROBLEMS } from './utils/arenaEngine';
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<PlatformSection>('learn');
@@ -28,14 +33,17 @@ export default function App() {
   const [selectedToolId, setSelectedToolId] = useState<string | null>(TOOLS_CATALOG[0]?.id ?? null);
   const [selectedSecId, setSelectedSecId] = useState<string | null>(null);
   const [selectedEmbedId, setSelectedEmbedId] = useState<string | null>('aweconnect-fonts');
+  const [selectedArenaId, setSelectedArenaId] = useState<string | null>(null);
   const [vaultSubTab, setVaultSubTab] = useState<'vault' | 'site-embed' | 'aweui'>('vault');
   const [ecosystemSubTab, setEcosystemSubTab] = useState<EcosystemSubTab>('builder');
+  const [labInitialTab, setLabInitialTab] = useState<LabTab>('cloud');
 
   const [playgroundLangId, setPlaygroundLangId] = useState<string>('html');
   const [playgroundCode, setPlaygroundCode] = useState<string | undefined>(undefined);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
+  const [terminalOpen, setTerminalOpen] = useState(false);
   const [customLanguages, setCustomLanguages] = useState<ProgrammingLanguage[]>([]);
 
   const [locale, setLocale] = useState<PlatformLocale>(() => {
@@ -95,6 +103,9 @@ export default function App() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen((prev) => !prev);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        setTerminalOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -112,6 +123,8 @@ export default function App() {
       tools: TOOLS_CATALOG,
       embeds: EMBED_VAULT_PACKAGES,
       securityModules: SECURITY_MODULES,
+      arenaProblems: ARENA_PROBLEMS,
+      aiModules: AI_CURRICULUM_MODULES,
     }),
     [allLanguages]
   );
@@ -131,6 +144,11 @@ export default function App() {
     if (hit.section === 'learn') {
       setSelectedLangId(hit.targetId);
       navigateSection('learn');
+    } else if (hit.section === 'ai') {
+      navigateSection('ai');
+    } else if (hit.section === 'arena') {
+      setSelectedArenaId(hit.targetId);
+      navigateSection('arena');
     } else if (hit.section === 'tools') {
       setSelectedToolId(hit.targetId);
       navigateSection('tools');
@@ -225,6 +243,8 @@ export default function App() {
         onSelectSection={navigateSection}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenMegaMenu={() => setMegaMenuOpen(true)}
+        terminalOpen={terminalOpen}
+        onToggleTerminal={() => setTerminalOpen((o) => !o)}
         locale={locale}
         onToggleLocale={() => setLocale((l) => (l === 'hy' ? 'en' : 'hy'))}
         highContrast={highContrast}
@@ -239,8 +259,29 @@ export default function App() {
             onSelectLanguage={setSelectedLangId}
             onOpenInPlayground={handleOpenInPlayground}
             onOpenSearch={() => setSearchOpen(true)}
+            onNavigateSection={navigateSection}
+            onOpenTerminal={() => setTerminalOpen(true)}
+            onOpenLabTab={(tab) => {
+              setLabInitialTab(tab);
+              navigateSection('labs');
+            }}
             isDark={isDark}
             onToggleTheme={() => setIsDark((d) => !d)}
+            locale={locale}
+          />
+        )}
+
+        {activeSection === 'ai' && (
+          <AiStudio
+            locale={locale}
+            onOpenInPlayground={handleOpenInPlayground}
+          />
+        )}
+
+        {activeSection === 'arena' && (
+          <AlgorithmArena
+            selectedProblemId={selectedArenaId}
+            onOpenInPlayground={handleOpenInPlayground}
             locale={locale}
           />
         )}
@@ -274,7 +315,10 @@ export default function App() {
         )}
 
         {activeSection === 'labs' && (
-          <InnovationLab onOpenInPlayground={handleOpenInPlayground} />
+          <InnovationLab
+            initialTab={labInitialTab}
+            onOpenInPlayground={handleOpenInPlayground}
+          />
         )}
 
         {activeSection === 'p2p' && (
@@ -284,7 +328,7 @@ export default function App() {
         {activeSection === 'ecosystem' && (
           <EcosystemHub
             initialSubTab={ecosystemSubTab}
-            onOpenInPlayground={(code) => handleOpenInPlayground(code, 'html')}
+            onOpenInPlayground={(code, langId) => handleOpenInPlayground(code, langId ?? 'html')}
             onRegisterCustomLanguage={handleRegisterCustomLanguage}
           />
         )}
@@ -314,6 +358,11 @@ export default function App() {
           setEcosystemSubTab(tab);
           navigateSection('ecosystem');
         }}
+        onOpenTerminal={() => setTerminalOpen(true)}
+        onOpenCloudLab={() => {
+          setLabInitialTab('cloud');
+          navigateSection('labs');
+        }}
         onOpenSearch={() => setSearchOpen(true)}
       />
 
@@ -330,6 +379,12 @@ export default function App() {
         onClose={() => setMegaMenuOpen(false)}
         onSelectMenuItem={handleSelectMegaMenuItem}
         locale={locale}
+      />
+
+      <TerminalDrawer
+        isOpen={terminalOpen}
+        onClose={() => setTerminalOpen(false)}
+        onNavigateSection={navigateSection}
       />
     </div>
   );

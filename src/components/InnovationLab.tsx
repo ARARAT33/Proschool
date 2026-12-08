@@ -2,6 +2,7 @@ import {
   Activity,
   Binary,
   Check,
+  Cloud,
   Code2,
   Copy,
   Cpu,
@@ -15,6 +16,7 @@ import {
   StepForward,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { CloudNetSimulator } from './CloudNetSimulator';
 import {
   analyzeBitTimingProtocol,
   buildMerkleTree,
@@ -35,8 +37,20 @@ import {
   transpileMiniProgram,
 } from '../utils/innovationLabEngine';
 
+export type LabTab =
+  | 'cloud'
+  | 'cpu'
+  | 'wasm'
+  | 'merkle'
+  | 'crdt'
+  | 'timing'
+  | 'morph'
+  | 'bigo'
+  | 'regex';
+
 interface InnovationLabProps {
   onOpenInPlayground: (code: string, langId: string) => void;
+  initialTab?: LabTab;
 }
 
 const CPU_PRESETS = [
@@ -63,10 +77,12 @@ for step in range(1, 5):
 if level >= 8:
   print("PROSCHOOL Ready")`;
 
-export function InnovationLab({ onOpenInPlayground }: InnovationLabProps) {
-  const [labTab, setLabTab] = useState<
-    'cpu' | 'morph' | 'bigo' | 'regex' | 'wasm' | 'merkle' | 'crdt' | 'timing'
-  >('cpu');
+export function InnovationLab({ onOpenInPlayground, initialTab = 'cloud' }: InnovationLabProps) {
+  const [labTab, setLabTab] = useState<LabTab>(initialTab);
+
+  useEffect(() => {
+    setLabTab(initialTab);
+  }, [initialTab]);
 
   // 1. CPU State
   const [asmCode, setAsmCode] = useState(CPU_PRESETS[0].code);
@@ -196,16 +212,17 @@ export function InnovationLab({ onOpenInPlayground }: InnovationLabProps) {
         </p>
       </div>
 
-      {/* 8 Innovation Engine Tabs */}
+      {/* 9 Architecture & Cloud Simulation Tabs */}
       <div className="mb-6 flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-slate-900">
         {[
+          { id: 'cloud' as const, label: 'Cloud & K8s', Icon: Cloud },
           { id: 'cpu' as const, label: 'PRO-8 CPU', Icon: Cpu },
-          { id: 'wasm' as const, label: 'WASM Compiler & VM', Icon: Layers },
-          { id: 'merkle' as const, label: 'Merkle Proof Tree', Icon: ShieldCheck },
-          { id: 'crdt' as const, label: 'CRDT Vector Clocks', Icon: Network },
-          { id: 'timing' as const, label: 'Logic Timing Analyzer', Icon: Radio },
+          { id: 'wasm' as const, label: 'WASM VM', Icon: Layers },
+          { id: 'merkle' as const, label: 'Merkle Proof', Icon: ShieldCheck },
+          { id: 'crdt' as const, label: 'CRDT Clocks', Icon: Network },
+          { id: 'timing' as const, label: 'Logic Analyzer', Icon: Radio },
           { id: 'morph' as const, label: 'AST Morph', Icon: Code2 },
-          { id: 'bigo' as const, label: 'Big-O Profiler', Icon: Activity },
+          { id: 'bigo' as const, label: 'Big-O', Icon: Activity },
           { id: 'regex' as const, label: 'Regex DFA', Icon: GitBranch },
         ].map(({ id, label, Icon }) => (
           <button
@@ -223,6 +240,9 @@ export function InnovationLab({ onOpenInPlayground }: InnovationLabProps) {
           </button>
         ))}
       </div>
+
+      {/* TAB 0: Cloud, Kubernetes & Network Packet Flow Simulator */}
+      {labTab === 'cloud' && <CloudNetSimulator />}
 
       {/* TAB 1: PRO-8 8-bit CPU Emulator */}
       {labTab === 'cpu' && (

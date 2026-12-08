@@ -1,4 +1,4 @@
-import { Compass, Contrast, Languages, Menu, Search, X } from 'lucide-react';
+import { Compass, Contrast, Languages, Menu, Search, Terminal as TerminalIcon, X } from 'lucide-react';
 import { useState } from 'react';
 import type { PlatformLocale, PlatformSection } from '../types/proschool';
 import { UI_TRANSLATIONS } from '../utils/i18n';
@@ -8,6 +8,8 @@ interface HeaderNavProps {
   onSelectSection: (section: PlatformSection) => void;
   onOpenSearch: () => void;
   onOpenMegaMenu: () => void;
+  terminalOpen: boolean;
+  onToggleTerminal: () => void;
   locale: PlatformLocale;
   onToggleLocale: () => void;
   highContrast: boolean;
@@ -16,6 +18,8 @@ interface HeaderNavProps {
 
 const SECTION_ORDER: PlatformSection[] = [
   'learn',
+  'ai',
+  'arena',
   'playground',
   'tools',
   'security',
@@ -30,6 +34,8 @@ export function HeaderNav({
   onSelectSection,
   onOpenSearch,
   onOpenMegaMenu,
+  terminalOpen,
+  onToggleTerminal,
   locale,
   onToggleLocale,
   highContrast,
@@ -59,7 +65,7 @@ export function HeaderNav({
         </a>
 
         {/* Zone 2: Single-line Navigation */}
-        <nav aria-label="Primary navigation" className="hidden items-center gap-3.5 xl:gap-5 lg:flex">
+        <nav aria-label="Primary navigation" className="hidden items-center gap-2 xl:gap-3 lg:flex">
           {SECTION_ORDER.map((id) => {
             const isActive = activeSection === id;
             return (
@@ -67,7 +73,7 @@ export function HeaderNav({
                 key={id}
                 type="button"
                 onClick={() => handleNav(id)}
-                className={`relative py-1 text-xs xl:text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-600 ${
+                className={`relative py-1 text-[11px] xl:text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-600 ${
                   isActive
                     ? 'text-emerald-700 dark:text-emerald-400'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
@@ -85,15 +91,32 @@ export function HeaderNav({
           })}
         </nav>
 
-        {/* Zone 3: Mega Menu, Locale, Contrast & Global Search */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Zone 3: Mega Menu, Shell, Locale, Contrast & Global Search */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={onOpenMegaMenu}
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:border-emerald-500 hover:text-emerald-700 whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:border-emerald-500 hover:text-emerald-700 whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           >
             <Compass className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
             <span>{t.megaMenuBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleTerminal}
+            aria-pressed={terminalOpen}
+            className={`hidden sm:inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              terminalOpen
+                ? 'border-emerald-600 bg-emerald-600 text-white'
+                : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+            }`}
+          >
+            <TerminalIcon className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t.terminalBtn}</span>
+            <kbd className="hidden rounded bg-slate-900/10 px-1 py-0.5 font-mono text-[10px] xl:inline dark:bg-white/10">
+              ⌘J
+            </kbd>
           </button>
 
           <button
@@ -124,7 +147,7 @@ export function HeaderNav({
           <button
             type="button"
             onClick={onOpenSearch}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500"
           >
             <Search className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t.searchBtn}</span>
@@ -164,6 +187,17 @@ export function HeaderNav({
             ))}
           </nav>
           <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onToggleTerminal();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:text-slate-200"
+            >
+              <TerminalIcon className="h-3.5 w-3.5 text-emerald-600" />
+              <span>{t.terminalBtn} (⌘J)</span>
+            </button>
             <button
               type="button"
               onClick={() => {

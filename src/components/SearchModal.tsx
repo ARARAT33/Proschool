@@ -11,7 +11,7 @@ interface SearchModalProps {
   locale?: PlatformLocale;
 }
 
-const SUGGESTED_QUERIES = ['Python', 'Rust', 'AweConnect', 'Base64', 'Bootstrap', 'SQL Injection', 'W3.CSS', 'JWT'];
+const SUGGESTED_QUERIES = ['Python', 'Rust', 'Two Sum', 'LRU Cache', 'AweConnect', 'Base64', 'Bootstrap', 'SQL Injection'];
 
 export function SearchModal({
   isOpen,

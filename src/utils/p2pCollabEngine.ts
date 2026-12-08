@@ -7,10 +7,22 @@ export interface P2PPeerInfo {
   joinedAt: number;
   lastSeen: number;
   typing?: boolean;
+  micOn?: boolean;
+  camOn?: boolean;
+  screenSharing?: boolean;
+  handRaised?: boolean;
+}
+
+export interface P2PTeamChannel {
+  id: string;
+  name: string;
+  topic: string;
+  kind: 'text' | 'voice' | 'code';
 }
 
 export interface P2PChatMessage {
   id: string;
+  channelId?: string;
   peerId: string;
   peerName: string;
   fingerprint: string;
@@ -54,6 +66,7 @@ export interface P2PSharedFile {
 export interface P2PCollabState {
   roomId: string;
   peers: Record<string, P2PPeerInfo>;
+  channels: P2PTeamChannel[];
   messages: P2PChatMessage[];
   sharedCode: string;
   sharedLanguageId: string;
@@ -73,6 +86,16 @@ export type P2PCollabEvent =
   | { eventId: string; type: 'peer:join'; peer: P2PPeerInfo }
   | { eventId: string; type: 'peer:leave'; peerId: string }
   | { eventId: string; type: 'peer:typing'; peerId: string; typing: boolean }
+  | {
+      eventId: string;
+      type: 'peer:media';
+      peerId: string;
+      micOn?: boolean;
+      camOn?: boolean;
+      screenSharing?: boolean;
+      handRaised?: boolean;
+    }
+  | { eventId: string; type: 'channel:create'; channel: P2PTeamChannel }
   | { eventId: string; type: 'chat:message'; message: P2PChatMessage }
   | { eventId: string; type: 'chat:react'; messageId: string; emoji: string; peerId: string }
   | {
@@ -231,6 +254,14 @@ export function compareVectorClocks(
   return 'concurrent';
 }
 
+export const DEFAULT_TEAM_CHANNELS: P2PTeamChannel[] = [
+  { id: 'general', name: 'general', topic: 'Team announcements & zero-server P2P sync', kind: 'text' },
+  { id: 'frontend-react', name: 'frontend-react', topic: 'UI components, CSS & browser performance', kind: 'text' },
+  { id: 'ai-ml-lab', name: 'ai-ml-lab', topic: 'Neural architectures, Attention & edge weights', kind: 'text' },
+  { id: 'voice-standup', name: 'voice-standup', topic: 'Live WebRTC audio/video/screen huddle', kind: 'voice' },
+  { id: 'code-review', name: 'code-review', topic: 'Paired IDE snippets & PR feedback', kind: 'code' },
+];
+
 export function createInitialCollabState(
   roomId: string,
   localPeer: P2PPeerInfo
@@ -245,13 +276,15 @@ print(f"Mesh room {round_id}: {nodes} peers, checksum={total}")`;
   return {
     roomId,
     peers: { [localPeer.id]: localPeer },
+    channels: DEFAULT_TEAM_CHANNELS.map((c) => ({ ...c })),
     messages: [
       {
         id: 'sys-init-1',
+        channelId: 'general',
         peerId: 'system',
         peerName: 'Mesh Transport',
         fingerprint: 'PRO-0000-SYNC',
-        text: `Zero-server workspace ready in room "${roomId}". Connect via BroadcastChannel (open another tab) or exchange a WebRTC SDP token.`,
+        text: `Zero-server P2P Team ready in "${roomId}". Open another tab for instant BroadcastChannel sync or exchange a WebRTC SDP invite.`,
         kind: 'system',
         createdAt: localPeer.joinedAt,
         reactions: {},
@@ -336,11 +369,46 @@ export function applyCollabEvent(
       };
     }
 
+    case 'peer:media': {
+      const target = state.peers[event.peerId];
+      if (!target) return state;
+      return {
+        ...state,
+        peers: {
+          ...state.peers,
+          [event.peerId]: {
+            ...target,
+            micOn: event.micOn ?? target.micOn,
+            camOn: event.camOn ?? target.camOn,
+            screenSharing: event.screenSharing ?? target.screenSharing,
+            handRaised: event.handRaised ?? target.handRaised,
+            lastSeen: Date.now(),
+          },
+        },
+        appliedEventIds: nextApplied,
+      };
+    }
+
+    case 'channel:create': {
+      if (state.channels.some((c) => c.id === event.channel.id)) {
+        return { ...state, appliedEventIds: nextApplied };
+      }
+      return {
+        ...state,
+        channels: [...state.channels, event.channel],
+        appliedEventIds: nextApplied,
+      };
+    }
+
     case 'chat:message': {
       if (state.messages.some((m) => m.id === event.message.id)) {
         return { ...state, appliedEventIds: nextApplied };
       }
-      const nextMsgs = [...state.messages, event.message].sort(
+      const normalizedMsg: P2PChatMessage = {
+        ...event.message,
+        channelId: event.message.channelId || 'general',
+      };
+      const nextMsgs = [...state.messages, normalizedMsg].sort(
         (a, b) => a.createdAt - b.createdAt
       );
       return {

@@ -4,22 +4,33 @@ import {
   ArrowRight,
   Award,
   BookOpen,
+  BrainCircuit,
   Check,
   CheckCircle2,
+  Cloud,
   Code2,
   Copy,
+  Cpu,
   Download,
   ExternalLink,
   FolderGit2,
   Moon,
+  Network,
   Play,
   Search,
   StickyNote,
   Sun,
+  Terminal as TerminalIcon,
+  Trophy,
 } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { LANGUAGE_CATEGORIES } from '../data/languagesCatalog';
-import type { LanguageCategory, PlatformLocale, ProgrammingLanguage } from '../types/proschool';
+import type {
+  LanguageCategory,
+  PlatformLocale,
+  PlatformSection,
+  ProgrammingLanguage,
+} from '../types/proschool';
 import {
   buildWebPreviewDocument,
   runMultiLanguageScript,
@@ -29,6 +40,7 @@ import { UI_TRANSLATIONS } from '../utils/i18n';
 import { AnimatedVideoLesson } from './AnimatedVideoLesson';
 import { CertificateModal } from './CertificateModal';
 import { ConceptVisualizer } from './ConceptVisualizer';
+import type { LabTab } from './InnovationLab';
 import { LanguageCompareModal } from './LanguageCompareModal';
 import { LearningRoadmaps } from './LearningRoadmaps';
 
@@ -38,6 +50,9 @@ interface LearningCenterProps {
   onSelectLanguage: (id: string | null) => void;
   onOpenInPlayground: (code: string, languageId: string) => void;
   onOpenSearch: () => void;
+  onNavigateSection: (section: PlatformSection) => void;
+  onOpenTerminal: () => void;
+  onOpenLabTab: (tab: LabTab) => void;
   isDark: boolean;
   onToggleTheme: () => void;
   locale?: PlatformLocale;
@@ -51,6 +66,9 @@ export function LearningCenter({
   onSelectLanguage,
   onOpenInPlayground,
   onOpenSearch,
+  onNavigateSection,
+  onOpenTerminal,
+  onOpenLabTab,
   isDark,
   onToggleTheme,
   locale = 'en',
@@ -93,6 +111,45 @@ export function LearningCenter({
       return {};
     }
   });
+
+  const [dossierStats, setDossierStats] = useState({
+    arenaSolved: 0,
+    ctfSolved: 0,
+    shellCommands: 0,
+  });
+
+  useEffect(() => {
+    const refreshDossier = () => {
+      try {
+        const arenaRaw = localStorage.getItem('proschool_arena_solved');
+        const arenaCount = arenaRaw ? Object.keys(JSON.parse(arenaRaw)).length : 0;
+        const ctfRaw = localStorage.getItem('proschool_solved_ctfs');
+        const ctfObj = ctfRaw ? (JSON.parse(ctfRaw) as Record<string, boolean>) : {};
+        const ctfCount = Object.values(ctfObj).filter(Boolean).length;
+        const shellRaw = localStorage.getItem('proschool_shell_state');
+        const shellCount = shellRaw ? Number(JSON.parse(shellRaw)?.commandsRun ?? 0) : 0;
+        setDossierStats({
+          arenaSolved: arenaCount,
+          ctfSolved: ctfCount,
+          shellCommands: shellCount,
+        });
+      } catch {
+        // ignore storage read error
+      }
+    };
+    refreshDossier();
+    window.addEventListener('proschool-storage-update', refreshDossier);
+    window.addEventListener('storage', refreshDossier);
+    return () => {
+      window.removeEventListener('proschool-storage-update', refreshDossier);
+      window.removeEventListener('storage', refreshDossier);
+    };
+  }, []);
+
+  const totalCompletedLessons = useMemo(
+    () => Object.values(completedLessons).filter(Boolean).length,
+    [completedLessons]
+  );
 
   const totalLessons = useMemo(
     () => languages.reduce((acc, l) => acc + l.lessons.length, 0),
@@ -856,6 +913,65 @@ export function LearningCenter({
                     {t.heroSearchBtn}
                   </button>
                 </div>
+
+                {/* 6-Tile Interactive Workbench Command Grid */}
+                <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-3">
+                  {[
+                    {
+                      label: locale === 'hy' ? 'ԱԲ Նեյրոնային Լաբ' : 'Zero-Server AI Lab',
+                      sub: 'MLP · Attention · 0→Pro',
+                      Icon: BrainCircuit,
+                      onClick: () => onNavigateSection('ai'),
+                    },
+                    {
+                      label: locale === 'hy' ? 'VS Web IDE' : 'VS Code Web IDE',
+                      sub: 'Explorer · Ctrl+P · Trace',
+                      Icon: Code2,
+                      onClick: () => onNavigateSection('playground'),
+                    },
+                    {
+                      label: locale === 'hy' ? 'P2P Թիմեր և Զանգ' : 'P2P Teams & Call',
+                      sub: 'Channels · Voice · WebRTC',
+                      Icon: Network,
+                      onClick: () => onNavigateSection('p2p'),
+                    },
+                    {
+                      label: locale === 'hy' ? 'Արենա Խնդիրներ' : 'Algorithm Arena',
+                      sub: '12 Live JS Challenges',
+                      Icon: Trophy,
+                      onClick: () => onNavigateSection('arena'),
+                    },
+                    {
+                      label: locale === 'hy' ? 'Cloud & K8s Լաբ' : 'Cloud & K8s Mesh',
+                      sub: 'TLS 1.3 · Pods · Chaos',
+                      Icon: Cloud,
+                      onClick: () => onOpenLabTab('cloud'),
+                    },
+                    {
+                      label: locale === 'hy' ? 'POSIX Տերմինալ' : 'POSIX Shell ⌘J',
+                      sub: 'Linux VFS · Py/JS/SQL',
+                      Icon: TerminalIcon,
+                      onClick: onOpenTerminal,
+                    },
+                  ].map(({ label, sub, Icon, onClick }) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={onClick}
+                      className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2.5 text-left transition-colors hover:border-emerald-500 hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-500"
+                    >
+                      <Icon className="mt-0.5 h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                          {label}
+                        </div>
+                        <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                          {sub}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -879,38 +995,38 @@ export function LearningCenter({
             </div>
           </div>
 
-          {/* 4-Column Scale Strip directly below Hero split */}
-          <div className="mt-8 grid grid-cols-2 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-slate-50 sm:grid-cols-4 sm:divide-x sm:divide-y-0 dark:border-slate-800 dark:divide-slate-800 dark:bg-slate-900">
+          {/* 4-Column Catalog Scale + Real Persisted Engineering Dossier Strip */}
+          <div className="mt-7 grid grid-cols-2 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-slate-50 sm:grid-cols-4 sm:divide-x sm:divide-y-0 dark:border-slate-800 dark:divide-slate-800 dark:bg-slate-900">
             <div className="p-4">
               <div className="font-display text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
-                {languages.length.toLocaleString('en-US')}+
+                {languages.length.toLocaleString('en-US')}+ · {totalLessons.toLocaleString('en-US')}
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400">
-                Programming Languages &amp; Courses
+                Languages · 0-to-Pro Lessons
               </div>
             </div>
             <div className="p-4">
               <div className="font-display text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
-                {totalLessons.toLocaleString('en-US')}
+                4.45B+ · 1.24B+
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400">
-                Zero-to-Pro Lessons with Video Canvas
+                Project Scaffolds · Tool Matrix (100K+ Instant)
+              </div>
+            </div>
+            <div className="p-4">
+              <div className="font-display text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                {totalCompletedLessons} Lessons · {dossierStats.arenaSolved}/12 Arena
+              </div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                Your Persisted Mastery Dossier
               </div>
             </div>
             <div className="p-4">
               <div className="font-display text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
-                100,000+
+                {dossierStats.ctfSolved}/4 CTF · {dossierStats.shellCommands} Shell
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400">
-                Interactive Engineering Utilities
-              </div>
-            </div>
-            <div className="p-4">
-              <div className="font-display text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
-                AweUI + Embed
-              </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                Fonts, Full-Site Embeds &amp; UI Vault
+                Captured Flags &amp; POSIX Commands Run
               </div>
             </div>
           </div>

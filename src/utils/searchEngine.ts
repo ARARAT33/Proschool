@@ -5,12 +5,16 @@ import type {
   SecurityModule,
   ToolItem,
 } from '../types/proschool';
+import type { AiCurriculumModule } from './aiStudioEngine';
+import type { ArenaProblem } from './arenaEngine';
 
 export interface SearchCorpus {
   languages: ProgrammingLanguage[];
   tools: ToolItem[];
   embeds: EmbedPackage[];
   securityModules: SecurityModule[];
+  arenaProblems?: ArenaProblem[];
+  aiModules?: AiCurriculumModule[];
 }
 
 export function searchPlatform(query: string, corpus: SearchCorpus, limit = 24): SearchHit[] {
@@ -71,6 +75,34 @@ export function searchPlatform(query: string, corpus: SearchCorpus, limit = 24):
         section: 'security',
         targetId: sec.id,
         score: s + 8,
+      });
+    }
+  }
+
+  for (const mod of corpus.aiModules ?? []) {
+    const s = scoreText([mod.title, mod.track, mod.summary, mod.mathCore]);
+    if (s > 0) {
+      hits.push({
+        id: `ai-${mod.id}`,
+        title: mod.title,
+        subtitle: `Zero-Server AI Lab · ${mod.track}`,
+        section: 'ai',
+        targetId: mod.id,
+        score: s + 14,
+      });
+    }
+  }
+
+  for (const prob of corpus.arenaProblems ?? []) {
+    const s = scoreText([prob.title, prob.category, prob.difficulty, prob.prompt]);
+    if (s > 0) {
+      hits.push({
+        id: `arena-${prob.id}`,
+        title: prob.title,
+        subtitle: `Algorithm Arena · ${prob.difficulty} · ${prob.category}`,
+        section: 'arena',
+        targetId: prob.id,
+        score: s + 12,
       });
     }
   }

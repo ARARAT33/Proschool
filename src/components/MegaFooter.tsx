@@ -12,6 +12,8 @@ interface MegaFooterProps {
   onOpenSearch: () => void;
   onOpenVaultSubTab?: (tab: 'vault' | 'site-embed' | 'aweui') => void;
   onOpenEcosystemSubTab?: (tab: EcosystemSubTab) => void;
+  onOpenTerminal?: () => void;
+  onOpenCloudLab?: () => void;
   locale?: PlatformLocale;
 }
 
@@ -23,6 +25,8 @@ export function MegaFooter({
   onOpenSearch,
   onOpenVaultSubTab,
   onOpenEcosystemSubTab,
+  onOpenTerminal,
+  onOpenCloudLab,
   locale = 'en',
 }: MegaFooterProps) {
   const [copiedAwe, setCopiedAwe] = useState(false);
@@ -108,10 +112,37 @@ export function MegaFooter({
               <li>
                 <button
                   type="button"
+                  onClick={() => onNavigateSection('ai')}
+                  className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                >
+                  Zero-Server AI &amp; Neural Lab
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigateSection('playground')}
+                  className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                >
+                  VS Code Web IDE
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => onNavigateSection('p2p')}
                   className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
                 >
-                  Zero-Server P2P Collab Studio
+                  Zero-Server P2P Teams &amp; Call
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onOpenEcosystemSubTab ? onOpenEcosystemSubTab('git-templates') : onNavigateSection('ecosystem')}
+                  className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                >
+                  4.45B+ Combinatorial Blueprints
                 </button>
               </li>
               <li>
@@ -144,10 +175,28 @@ export function MegaFooter({
               <li>
                 <button
                   type="button"
-                  onClick={() => onNavigateSection('labs')}
+                  onClick={() => onNavigateSection('arena')}
                   className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
                 >
-                  WASM, Merkle &amp; PRO-8 Arch Lab
+                  Algorithm Arena (12 Live Problems)
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => (onOpenCloudLab ? onOpenCloudLab() : onNavigateSection('labs'))}
+                  className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                >
+                  Cloud, K8s &amp; TLS 1.3 Mesh
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onOpenTerminal?.()}
+                  className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                >
+                  POSIX Linux Terminal (⌘J)
                 </button>
               </li>
             </ul>
@@ -242,7 +291,7 @@ export function MegaFooter({
         {/* Bottom Copyright & Top Jump */}
         <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-6 text-xs dark:border-slate-800">
           <div>
-            © {new Date().getFullYear()} PROSCHOOL · 1,020+ Languages, 100,000+ Tools, AweUI 1.0, Site Embeds &amp; Ecosystem
+            © {new Date().getFullYear()} PROSCHOOL · 1,020+ Languages, Zero-Server AI Lab, VS Web IDE, 4.45B+ Blueprints &amp; P2P Teams
           </div>
           <button
             type="button"

@@ -1,17 +1,23 @@
 import {
   BookmarkPlus,
   Check,
+  ChevronRight,
   Clock,
   Copy,
   Download,
   FileCode2,
   FilePlus2,
+  Folder,
   FolderOpen,
+  FolderPlus,
+  GitBranch,
   GitCompare,
   History,
   Monitor,
+  PanelLeft,
   Play,
   RotateCcw,
+  Search,
   ShieldCheck,
   Smartphone,
   Sparkles,
@@ -22,7 +28,7 @@ import {
   Upload,
   Wand2,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { type SyntheticEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { LANGUAGE_CATEGORIES } from '../data/languagesCatalog';
 import type { CodeRunResult, ProgrammingLanguage } from '../types/proschool';
 import { buildWebPreviewDocument, runMultiLanguageScript } from '../utils/codeRunner';
@@ -189,6 +195,16 @@ export function PlaygroundStudio({
   const [syntaxNotice, setSyntaxNotice] = useState<{ ok: boolean; msg: string } | null>(null);
   const [jsonImportOpen, setJsonImportOpen] = useState(false);
   const [jsonImportInput, setJsonImportInput] = useState('');
+
+  const [explorerOpen, setExplorerOpen] = useState(true);
+  const [quickOpenBar, setQuickOpenBar] = useState(false);
+  const [quickOpenQuery, setQuickOpenQuery] = useState('');
+  const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
+  const [folders, setFolders] = useState<string[]>(['src', 'docs']);
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [saveToast, setSaveToast] = useState<string | null>(null);
+  const editorRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [projectTitle, setProjectTitle] = useState('My Project');
   const [execHistory, setExecHistory] = useState<ExecHistoryItem[]>([]);
@@ -445,6 +461,45 @@ export function PlaygroundStudio({
 
   const lineCount = currentEditableText.split('\n').length;
 
+  const updateCursorFromEvent = (e: SyntheticEvent<HTMLTextAreaElement>) => {
+    const el = e.currentTarget;
+    const pos = el.selectionStart ?? 0;
+    const upToCursor = el.value.slice(0, pos);
+    const parts = upToCursor.split('\n');
+    setCursorPos({ line: parts.length, col: (parts[parts.length - 1]?.length ?? 0) + 1 });
+  };
+
+  const allWorkspaceFileEntries = useMemo(() => {
+    const core = isWebMode
+      ? [
+          { id: '__web_html', name: 'src/index.html', kind: 'web-html' as const },
+          { id: '__web_css', name: 'src/styles.css', kind: 'web-css' as const },
+          { id: '__web_js', name: 'src/app.js', kind: 'web-js' as const },
+        ]
+      : [{ id: '__script_main', name: `src/main.${selectedLang.fileExtension}`, kind: 'script' as const }];
+    const extras = extraFiles.map((f) => ({ id: f.id, name: f.name, kind: 'extra' as const }));
+    return [...core, ...extras];
+  }, [isWebMode, selectedLang.fileExtension, extraFiles]);
+
+  const selectWorkspaceEntry = (entry: (typeof allWorkspaceFileEntries)[number]) => {
+    if (entry.kind === 'web-html') {
+      setActiveExtraFileId(null);
+      setWebTab('html');
+    } else if (entry.kind === 'web-css') {
+      setActiveExtraFileId(null);
+      setWebTab('css');
+    } else if (entry.kind === 'web-js') {
+      setActiveExtraFileId(null);
+      setWebTab('js');
+    } else if (entry.kind === 'script') {
+      setActiveExtraFileId(null);
+    } else {
+      setActiveExtraFileId(entry.id);
+    }
+    setQuickOpenBar(false);
+    setQuickOpenQuery('');
+  };
+
   const diffRows = useMemo(
     () => (editorMode === 'diff' ? computeLineDiff(baselineText, currentEditableText) : []),
     [editorMode, baselineText, currentEditableText]
@@ -593,16 +648,45 @@ export function PlaygroundStudio({
     URL.revokeObjectURL(url);
   };
 
+  useEffect(() => {
+    const onIdeShortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        setQuickOpenBar((prev) => !prev);
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        handleRunCode();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        handleSaveProject();
+        setSaveToast('Saved to LocalStorage');
+        setTimeout(() => setSaveToast(null), 1500);
+      }
+    };
+    window.addEventListener('keydown', onIdeShortcut);
+    return () => window.removeEventListener('keydown', onIdeShortcut);
+  });
+
+  const activeFilePathLabel = activeExtraFile
+    ? activeExtraFile.name
+    : isWebMode
+      ? webTab === 'html'
+        ? 'src/index.html'
+        : webTab === 'css'
+          ? 'src/styles.css'
+          : 'src/app.js'
+      : `src/main.${selectedLang.fileExtension}`;
+
   return (
     <section className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6">
       {/* Studio Top Toolbar */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
-            Code Studio &amp; Live Playground
+            VS Web IDE &amp; Multi-Language Studio
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Multi-file editor ({languages.length.toLocaleString('en-US')} languages), SQL execution, visual diff, formatting &amp; responsive web preview
+            Visual Studio–grade Explorer tree, Quick Open (Ctrl+P), Diff view, Ln/Col telemetry &amp; live execution ({languages.length.toLocaleString('en-US')} languages)
           </p>
         </div>
 
@@ -800,12 +884,31 @@ export function PlaygroundStudio({
         </div>
       )}
 
-      {/* Main Split IDE */}
+      {/* Main Split VS Code IDE */}
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Left Editor Panel */}
+        {/* Left Editor Panel with Collapsible Explorer Sidebar */}
         <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-950 text-slate-100 lg:col-span-6 dark:border-slate-800">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900 px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900 px-3 py-2">
             <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                aria-label="Toggle Explorer sidebar"
+                onClick={() => setExplorerOpen((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium ${
+                  explorerOpen ? 'bg-slate-800 text-emerald-300' : 'text-slate-400 hover:bg-slate-800'
+                }`}
+              >
+                <PanelLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Explorer</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setQuickOpenBar((v) => !v)}
+                className="inline-flex items-center gap-1 rounded border border-slate-700 px-2 py-1 font-mono text-[11px] text-slate-300 hover:border-emerald-500"
+              >
+                <Search className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                <span>Ctrl+P</span>
+              </button>
               {isWebMode ? (
                 (['html', 'css', 'js'] as const).map((tab) => (
                   <button
@@ -1010,46 +1113,204 @@ export function PlaygroundStudio({
             </div>
           )}
 
-          {/* Code Editor with Line Numbers OR Diff View */}
-          {editorMode === 'diff' ? (
-            <div className="min-h-[380px] flex-1 overflow-auto bg-slate-950 p-4 font-mono text-xs leading-6">
-              {diffRows.map((row, idx) => (
-                <div
-                  key={idx}
-                  className={`rounded px-2 ${
-                    row.type === 'added'
-                      ? 'bg-emerald-950/70 text-emerald-300'
-                      : row.type === 'removed'
-                        ? 'bg-rose-950/70 text-rose-300'
-                        : 'text-slate-400'
-                  }`}
+          {/* Ctrl+P Quick Open Bar */}
+          {quickOpenBar && (
+            <div className="border-b border-slate-800 bg-slate-900/95 px-4 py-2.5">
+              <div className="flex items-center gap-2">
+                <Search className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                <input
+                  type="text"
+                  autoFocus
+                  aria-label="Quick open workspace file"
+                  value={quickOpenQuery}
+                  onChange={(e) => setQuickOpenQuery(e.target.value)}
+                  placeholder="Quick Open file by path (e.g. src/main, styles.css, README)..."
+                  className="flex-1 bg-transparent font-mono text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setQuickOpenBar(false)}
+                  className="text-[11px] text-slate-400 hover:text-white"
                 >
-                  <span className="mr-2 inline-block w-3 font-bold">
-                    {row.type === 'added' ? '+' : row.type === 'removed' ? '-' : ' '}
-                  </span>
-                  {row.line || ' '}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="flex min-h-[380px] flex-1">
-              <div
-                aria-hidden="true"
-                className="select-none border-r border-slate-800 bg-slate-950 px-3 py-4 text-right font-mono text-xs leading-6 text-slate-600 tabular-nums"
-              >
-                {Array.from({ length: Math.max(14, lineCount) }).map((_, idx) => (
-                  <div key={idx}>{idx + 1}</div>
-                ))}
+                  Esc
+                </button>
               </div>
-              <textarea
-                aria-label="Playground code editor"
-                value={currentEditableText}
-                onChange={(e) => setCurrentEditableText(e.target.value)}
-                spellCheck={false}
-                className="w-full resize-none bg-slate-950 p-4 font-mono text-xs leading-6 text-slate-100 focus:outline-none"
-              />
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {allWorkspaceFileEntries
+                  .filter((f) => !quickOpenQuery.trim() || f.name.toLowerCase().includes(quickOpenQuery.toLowerCase()))
+                  .map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => selectWorkspaceEntry(entry)}
+                      className="rounded border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-[11px] text-emerald-300 hover:border-emerald-500"
+                    >
+                      {entry.name}
+                    </button>
+                  ))}
+              </div>
             </div>
           )}
+
+          {newFolderOpen && (
+            <div className="flex items-center gap-2 border-b border-slate-800 bg-slate-900 px-4 py-2 text-xs">
+              <input
+                type="text"
+                aria-label="New folder name"
+                value={newFolderName}
+                onChange={(e) => setNewFolderName(e.target.value)}
+                placeholder="Folder name (e.g., utils, components)"
+                className="flex-1 rounded border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-xs text-white"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const clean = newFolderName.trim().replace(/^\/+|\/+$/g, '');
+                  if (clean && !folders.includes(clean)) setFolders((prev) => [...prev, clean]);
+                  setNewFolderName('');
+                  setNewFolderOpen(false);
+                }}
+                className="whitespace-nowrap shrink-0 rounded bg-emerald-600 px-3 py-1 font-semibold text-white"
+              >
+                Add Folder
+              </button>
+            </div>
+          )}
+
+          {/* Explorer Sidebar + Code Editor Surface */}
+          <div className="flex min-h-[380px] flex-1">
+            {explorerOpen && (
+              <aside
+                aria-label="Workspace File Explorer"
+                className="hidden w-44 shrink-0 flex-col justify-between border-r border-slate-800 bg-slate-900/70 p-2.5 sm:flex"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                    <span>Explorer</span>
+                    <button
+                      type="button"
+                      aria-label="Create new workspace folder"
+                      onClick={() => setNewFolderOpen((v) => !v)}
+                      className="text-slate-400 hover:text-emerald-300"
+                    >
+                      <FolderPlus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="space-y-1 font-mono text-[11px]">
+                    {folders.map((folder) => (
+                      <div key={folder} className="flex items-center gap-1.5 px-1 py-0.5 text-slate-400">
+                        <ChevronRight className="h-3 w-3 shrink-0" />
+                        <Folder className="h-3 w-3 shrink-0 text-amber-400" />
+                        <span className="truncate">{folder}/</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="space-y-0.5 border-t border-slate-800 pt-2 font-mono text-[11px]">
+                    {allWorkspaceFileEntries.map((entry) => {
+                      const isCurrent =
+                        (entry.kind === 'extra' && activeExtraFileId === entry.id) ||
+                        (!activeExtraFileId &&
+                          ((entry.kind === 'web-html' && webTab === 'html') ||
+                            (entry.kind === 'web-css' && webTab === 'css') ||
+                            (entry.kind === 'web-js' && webTab === 'js') ||
+                            entry.kind === 'script'));
+                      return (
+                        <button
+                          key={entry.id}
+                          type="button"
+                          onClick={() => selectWorkspaceEntry(entry)}
+                          className={`flex w-full items-center gap-1.5 rounded px-2 py-1 text-left transition-colors ${
+                            isCurrent
+                              ? 'bg-emerald-600/20 font-semibold text-emerald-300'
+                              : 'text-slate-300 hover:bg-slate-800'
+                          }`}
+                        >
+                          <FileCode2 className="h-3 w-3 shrink-0 text-sky-400" aria-hidden="true" />
+                          <span className="truncate">{entry.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-800 pt-2 font-mono text-[10px] text-slate-500">
+                  Ctrl+Enter: Run
+                  <br />
+                  Ctrl+S: Save Snapshot
+                </div>
+              </aside>
+            )}
+
+            {editorMode === 'diff' ? (
+              <div className="flex-1 overflow-auto bg-slate-950 p-4 font-mono text-xs leading-6">
+                {diffRows.map((row, idx) => (
+                  <div
+                    key={idx}
+                    className={`rounded px-2 ${
+                      row.type === 'added'
+                        ? 'bg-emerald-950/70 text-emerald-300'
+                        : row.type === 'removed'
+                          ? 'bg-rose-950/70 text-rose-300'
+                          : 'text-slate-400'
+                    }`}
+                  >
+                    <span className="mr-2 inline-block w-3 font-bold">
+                      {row.type === 'added' ? '+' : row.type === 'removed' ? '-' : ' '}
+                    </span>
+                    {row.line || ' '}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-1">
+                <div
+                  aria-hidden="true"
+                  className="select-none border-r border-slate-800 bg-slate-950 px-3 py-4 text-right font-mono text-xs leading-6 text-slate-600 tabular-nums"
+                >
+                  {Array.from({ length: Math.max(14, lineCount) }).map((_, idx) => (
+                    <div key={idx}>{idx + 1}</div>
+                  ))}
+                </div>
+                <textarea
+                  ref={editorRef}
+                  aria-label="Playground code editor"
+                  value={currentEditableText}
+                  onChange={(e) => {
+                    setCurrentEditableText(e.target.value);
+                    updateCursorFromEvent(e);
+                  }}
+                  onClick={updateCursorFromEvent}
+                  onKeyUp={updateCursorFromEvent}
+                  onSelect={updateCursorFromEvent}
+                  spellCheck={false}
+                  className="w-full resize-none bg-slate-950 p-4 font-mono text-xs leading-6 text-slate-100 focus:outline-none"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* VS Code Bottom IDE Status Bar */}
+          <div
+            data-testid="ide-status-bar"
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-emerald-950/70 px-3 py-1.5 font-mono text-[11px] tabular-nums text-emerald-200"
+          >
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-1 font-semibold">
+                <GitBranch className="h-3 w-3" aria-hidden="true" />
+                <span>main</span>
+              </span>
+              <span className="truncate text-slate-300">{activeFilePathLabel}</span>
+              {saveToast && <span className="text-emerald-300">{saveToast}</span>}
+            </div>
+            <div className="flex items-center gap-3 text-slate-300">
+              <span>Ln {cursorPos.line}, Col {cursorPos.col}</span>
+              <span>Spaces: 2</span>
+              <span>UTF-8</span>
+              <span className="text-emerald-300">{selectedLang.name}</span>
+            </div>
+          </div>
         </div>
 
         {/* Right Output / Preview / Tracer Panel */}

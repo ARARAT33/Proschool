@@ -1,7 +1,9 @@
-import { Check, Copy, RotateCcw, Search, Wrench } from 'lucide-react';
+import { Check, Copy, Play, RotateCcw, Search, Sparkles, Wrench } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { TOOL_CATEGORIES } from '../data/toolsCatalog';
 import type { ToolCategoryId, ToolItem } from '../types/proschool';
+import { runMultiLanguageScript } from '../utils/codeRunner';
+import { synthesizeParametricToolCode, TOTAL_COMBINATORIAL_TOOLS } from '../utils/combinatorialEngine';
 import {
   analyzeCodeComplexity,
   analyzeShannonEntropy,
@@ -71,6 +73,23 @@ export function ToolsHub({ tools, selectedToolId, onSelectTool }: ToolsHubProps)
   const [toBase, setToBase] = useState(16);
 
   // UUID list state
+  // UUID list state + Parametric Tool Synthesizer state
+  const [paramDomain, setParamDomain] = useState<'crypto' | 'parser' | 'network' | 'validator' | 'ai-math' | 'css-layout'>('crypto');
+  const [paramInFmt, setParamInFmt] = useState<'json' | 'csv' | 'hex' | 'utf8' | 'sql'>('json');
+  const [paramOutFmt, setParamOutFmt] = useState<'json' | 'ts-type' | 'base64' | 'sha256' | 'min-css'>('sha256');
+  const [paramStrict, setParamStrict] = useState<'strict' | 'permissive'>('strict');
+  const [paramKernelOutput, setParamKernelOutput] = useState<string[]>([]);
+  const synthesizedKernelCode = useMemo(
+    () =>
+      synthesizeParametricToolCode({
+        domain: paramDomain,
+        inputFormat: paramInFmt,
+        outputFormat: paramOutFmt,
+        strictness: paramStrict,
+      }),
+    [paramDomain, paramInFmt, paramOutFmt, paramStrict]
+  );
+
   const [generatedUuid, setGeneratedUuid] = useState<string>(() =>
     typeof crypto !== 'undefined' && 'randomUUID' in crypto
       ? crypto.randomUUID()
@@ -1056,6 +1075,100 @@ export function ToolsHub({ tools, selectedToolId, onSelectTool }: ToolsHubProps)
             </div>
             {renderWorkbenchOutput()}
           </div>
+        </div>
+      </div>
+
+      {/* Parametric Tool Kernel Synthesizer (1.24B+ Configs) */}
+      <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Parametric Utility Kernel Synthesizer ({TOTAL_COMBINATORIAL_TOOLS.toLocaleString('en-US')}+ Permutations)</span>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Compose custom zero-dependency utility scripts on demand across Domain × Input × Output × Validation strictness.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const res = runMultiLanguageScript(synthesizedKernelCode, 'javascript');
+              setParamKernelOutput(res.stderr.length > 0 ? res.stderr : res.stdout);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 whitespace-nowrap"
+          >
+            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Run Synthesized Kernel</span>
+          </button>
+        </div>
+
+        <div className="mb-4 grid gap-3 sm:grid-cols-4">
+          <label className="block text-xs">
+            <span className="font-semibold text-slate-700 dark:text-slate-300">Domain</span>
+            <select
+              value={paramDomain}
+              onChange={(e) => setParamDomain(e.target.value as typeof paramDomain)}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+            >
+              <option value="crypto">Crypto &amp; Hashing</option>
+              <option value="parser">AST / Data Parser</option>
+              <option value="network">Network &amp; CIDR</option>
+              <option value="validator">Schema Validator</option>
+              <option value="ai-math">Tensor / AI Math</option>
+              <option value="css-layout">CSS Grid / Tokens</option>
+            </select>
+          </label>
+          <label className="block text-xs">
+            <span className="font-semibold text-slate-700 dark:text-slate-300">Input Format</span>
+            <select
+              value={paramInFmt}
+              onChange={(e) => setParamInFmt(e.target.value as typeof paramInFmt)}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+            >
+              <option value="json">JSON</option>
+              <option value="csv">CSV</option>
+              <option value="hex">Hexadecimal</option>
+              <option value="utf8">UTF-8 Text</option>
+              <option value="sql">SQL</option>
+            </select>
+          </label>
+          <label className="block text-xs">
+            <span className="font-semibold text-slate-700 dark:text-slate-300">Output Format</span>
+            <select
+              value={paramOutFmt}
+              onChange={(e) => setParamOutFmt(e.target.value as typeof paramOutFmt)}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+            >
+              <option value="sha256">SHA-256 Digest</option>
+              <option value="ts-type">TypeScript Interface</option>
+              <option value="base64">Base64 URL</option>
+              <option value="json">Formatted JSON</option>
+              <option value="min-css">Minified CSS</option>
+            </select>
+          </label>
+          <label className="block text-xs">
+            <span className="font-semibold text-slate-700 dark:text-slate-300">Validation</span>
+            <select
+              value={paramStrict}
+              onChange={(e) => setParamStrict(e.target.value as typeof paramStrict)}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+            >
+              <option value="strict">Strict Zero-Trust</option>
+              <option value="permissive">Permissive Coercion</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="grid gap-3 lg:grid-cols-2">
+          <pre className="max-h-40 overflow-auto rounded-lg bg-slate-950 p-3 font-mono text-[11px] text-emerald-300">
+            {synthesizedKernelCode}
+          </pre>
+          <pre className="max-h-40 overflow-auto rounded-lg bg-slate-950 p-3 font-mono text-[11px] text-sky-300">
+            {paramKernelOutput.length > 0
+              ? paramKernelOutput.join('\n')
+              : 'Click "Run Synthesized Kernel" to execute generated JavaScript locally.'}
+          </pre>
         </div>
       </div>
 

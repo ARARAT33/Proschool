@@ -45,6 +45,18 @@ import {
   type AssistantMode,
   type DbColumn,
 } from '../utils/ecosystemEngine';
+import {
+  COMBO_ARCHITECTURES,
+  COMBO_DATABASES,
+  COMBO_DEPLOYS,
+  COMBO_FRAMEWORKS,
+  COMBO_LANGUAGES,
+  COMBO_OBSERVABILITY,
+  COMBO_SECURITY,
+  COMBO_UI_KITS,
+  synthesizeCombinatorialProject,
+  TOTAL_COMBINATORIAL_TEMPLATES,
+} from '../utils/combinatorialEngine';
 import { TECHNICAL_GLOSSARY } from '../utils/i18n';
 import { generateApiClientSnippets } from '../utils/toolEngine';
 
@@ -59,7 +71,7 @@ export type EcosystemSubTab =
 
 interface EcosystemHubProps {
   initialSubTab?: EcosystemSubTab;
-  onOpenInPlayground: (code: string) => void;
+  onOpenInPlayground: (code: string, langId?: string) => void;
   onRegisterCustomLanguage?: (lang: { name: string; ext: string; paradigm: string; sample: string }) => void;
 }
 
@@ -119,6 +131,25 @@ export function EcosystemHub({
   const [selectedTemplateId, setSelectedTemplateId] = useState(PROJECT_TEMPLATES[0].id);
   const [selectedTplFileIdx, setSelectedTplFileIdx] = useState(0);
 
+  // Combinatorial 4.45B+ Blueprint Matrix State
+  const [comboSel, setComboSel] = useState({
+    languageId: 'typescript',
+    frameworkId: 'webrtc-mesh',
+    databaseId: 'indexeddb',
+    architectureId: 'local-first-crdt',
+    securityId: 'webcrypto-e2ee',
+    deployId: 'static-zero-cost',
+    uiKitId: 'aweui-zero',
+    observabilityId: 'otel-vitest',
+    projectName: 'zero-server-os',
+  });
+  const [comboFileIdx, setComboFileIdx] = useState(0);
+
+  const synthesizedBlueprint = useMemo(
+    () => synthesizeCombinatorialProject(comboSel),
+    [comboSel]
+  );
+
   // 6. Static Code Analyzer & Unit Test Runner state
   const [assistantMode, setAssistantMode] = useState<AssistantMode>('explain');
   const [analyzerCode, setAnalyzerCode] = useState(
@@ -144,7 +175,7 @@ export function EcosystemHub({
     { id: 'frameworks', label: `Frameworks (${FRAMEWORKS_CATALOG.length})` },
     { id: 'databases', label: `Databases (${DATABASES_CATALOG.length}) & ER` },
     { id: 'api-studio', label: 'API Testing Studio' },
-    { id: 'git-templates', label: `Git Graph & ${PROJECT_TEMPLATES.length} Templates` },
+    { id: 'git-templates', label: `Git & 4.45B+ Templates` },
     { id: 'analyzer-tests', label: 'Static Analyzer & Unit Tests' },
     { id: 'plugins', label: 'Plugins · Can I Use · Glossary' },
   ];
@@ -213,7 +244,7 @@ export function EcosystemHub({
             PROSCHOOL Ecosystem &amp; Engineering Studios
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Visual site builder, 42 framework benchmarks, 15 database engines, API client studio, interactive Git DAG, 24 project scaffolds, static AST analyzer, and unit test lab.
+            Visual site builder, 42 framework benchmarks, 15 database engines, API client studio, interactive Git DAG, 4.45B+ combinatorial project scaffolds, static AST analyzer, and unit test lab.
           </p>
         </div>
       </div>
@@ -877,6 +908,103 @@ export function EcosystemHub({
                     ))}
                 </div>
               </div>
+            </div>
+
+            {/* 4.45B+ Combinatorial Blueprint Synthesizer Matrix */}
+            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                    Combinatorial Project Blueprint Synthesizer ({TOTAL_COMBINATORIAL_TEMPLATES.toLocaleString('en-US')}+ Combinations)
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                    Combine 32 Languages × 24 Frameworks × 18 Databases × 16 Architectures × 14 Security × 12 Deploy × 10 UI Kits × 12 QA/Observability presets into instant multi-file scaffolds.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    data-testid="blueprint-hash-badge"
+                    className={`rounded-lg border px-2.5 py-1 font-mono text-xs font-bold tabular-nums ${
+                      synthesizedBlueprint.zeroServerCompatible
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300'
+                    }`}
+                  >
+                    {synthesizedBlueprint.blueprintCode} · {synthesizedBlueprint.zeroServerCompatible ? '$0 Zero-Server' : 'Container Spec'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const entryCode = synthesizedBlueprint.files[0]?.content ?? '';
+                      const langMap: Record<string, string> = {
+                        python: 'python',
+                        rust: 'rust',
+                        go: 'go',
+                        javascript: 'javascript',
+                        typescript: 'typescript',
+                      };
+                      onOpenInPlayground(entryCode, langMap[comboSel.languageId] ?? 'typescript');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 whitespace-nowrap"
+                  >
+                    <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Open Blueprint in IDE Studio</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  { label: 'Language (32)', key: 'languageId' as const, opts: COMBO_LANGUAGES },
+                  { label: 'Framework (24)', key: 'frameworkId' as const, opts: COMBO_FRAMEWORKS },
+                  { label: 'Persistence / DB (18)', key: 'databaseId' as const, opts: COMBO_DATABASES },
+                  { label: 'Architecture (16)', key: 'architectureId' as const, opts: COMBO_ARCHITECTURES },
+                  { label: 'Security Profile (14)', key: 'securityId' as const, opts: COMBO_SECURITY },
+                  { label: 'Deploy Target (12)', key: 'deployId' as const, opts: COMBO_DEPLOYS },
+                  { label: 'UI System (10)', key: 'uiKitId' as const, opts: COMBO_UI_KITS },
+                  { label: 'QA / Observability (12)', key: 'observabilityId' as const, opts: COMBO_OBSERVABILITY },
+                ].map(({ label, key, opts }) => (
+                  <label key={key} className="block text-xs">
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">{label}</span>
+                    <select
+                      aria-label={label}
+                      value={comboSel[key]}
+                      onChange={(e) => setComboSel((prev) => ({ ...prev, [key]: e.target.value }))}
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    >
+                      {opts.map((o) => (
+                        <option key={o.id} value={o.id}>{o.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex flex-wrap gap-1.5">
+                  {synthesizedBlueprint.files.map((f, idx) => (
+                    <button
+                      key={f.path}
+                      type="button"
+                      onClick={() => setComboFileIdx(idx)}
+                      className={`rounded-md px-2.5 py-1 font-mono text-xs ${
+                        idx === (comboFileIdx < synthesizedBlueprint.files.length ? comboFileIdx : 0)
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {f.path}
+                    </button>
+                  ))}
+                </div>
+                <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  Run: {synthesizedBlueprint.runCommand}
+                </span>
+              </div>
+
+              <pre className="max-h-56 overflow-auto rounded-lg bg-slate-950 p-3.5 font-mono text-xs text-emerald-300">
+                {(synthesizedBlueprint.files[comboFileIdx] ?? synthesizedBlueprint.files[0]).content}
+              </pre>
             </div>
 
             {/* 24 Project Templates Library */}

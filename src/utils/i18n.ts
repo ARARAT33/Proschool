@@ -5,6 +5,7 @@ export const UI_TRANSLATIONS: Record<
   {
     nav: Record<PlatformSection, string>;
     megaMenuBtn: string;
+    terminalBtn: string;
     searchBtn: string;
     heroKicker: string;
     heroTitle: string;
@@ -21,53 +22,59 @@ export const UI_TRANSLATIONS: Record<
   en: {
     nav: {
       learn: 'Academy',
-      playground: 'Code Studio',
+      ai: 'AI Lab',
+      arena: 'Arena',
+      playground: 'IDE Studio',
       tools: 'Tools 100K+',
-      security: 'Security & QA',
-      vault: 'UI & Embeds',
-      labs: 'Arch Lab',
-      p2p: 'P2P Collab',
+      security: 'Security',
+      vault: 'UI Vault',
+      labs: 'Arch & Cloud',
+      p2p: 'P2P Teams',
       ecosystem: 'Ecosystem',
     },
     megaMenuBtn: '120+ Menus',
+    terminalBtn: 'Shell',
     searchBtn: 'Search',
-    heroKicker: 'Computer Science & Engineering Curriculum · Zero to Production',
-    heroTitle: 'Master Programming Languages From First Principles With Live Visualizers',
+    heroKicker: 'Zero-Server Full-Stack OS · AI Lab, VS IDE, P2P Teams & 4.45B+ Scaffolds',
+    heroTitle: 'Learn, Train Neural AI, Code in a Web IDE & Collaborate Zero-Server',
     heroSubtitle:
-      'Explore 1,000+ structured language curricula, a multi-file execution IDE, 100,000+ deterministic engineering utilities, AweUI & CDN embeds, SQL/API/Git workbenches, and verifiable credential exams.',
-    heroSearchPlaceholder: 'Search languages, docs, or tools (Python, Rust, React, PostgreSQL, Docker)...',
+      'Explore 1,020+ language tracks, zero-server Neural Network & Attention training, a VS-grade multi-file IDE, Microsoft Teams–style P2P channels & voice/screen mesh, 100,000+ tools, and 4.45B+ combinatorial project scaffolds.',
+    heroSearchPlaceholder: 'Search languages, AI modules, algorithms, tools, or cloud labs (Python, Attention, K8s)...',
     heroSearchBtn: 'Search Index',
     darkMode: 'Dark theme',
     lightMode: 'Light theme',
     highContrastOn: 'High contrast',
     footerDesc:
-      'Technical programming academy and engineering workbench featuring 1,000+ language tracks, 100,000+ deterministic utilities, AweUI CSS framework, sandboxed embeds, and verifiable exams.',
+      'Zero-server engineering OS with 1,020+ language tracks, browser-native AI Neural Lab, VS Web IDE, Algorithm Arena, POSIX shell, Cloud & K8s simulator, 100,000+ tools, 4.45B+ scaffolds, and WebRTC P2P Teams.',
     glossaryTitle: 'Computer Science Engineering Glossary (EN · HY)',
   },
   hy: {
     nav: {
       learn: 'Ուսուցում',
-      playground: 'Կոդի Ստուդիա',
+      ai: 'ԱԲ Լաբ',
+      arena: 'Արենա',
+      playground: 'IDE Ստուդիա',
       tools: 'Գործիքներ',
       security: 'Անվտանգություն',
-      vault: 'UI և Ներդրում',
-      labs: 'Ճարտ. Լաբ',
-      p2p: 'P2P Կապ',
+      vault: 'UI Պահոց',
+      labs: 'Ամպ և Լաբ',
+      p2p: 'P2P Թիմեր',
       ecosystem: 'Էկոհամակարգ',
     },
     megaMenuBtn: '120+ Մենյու',
+    terminalBtn: 'Տերմինալ',
     searchBtn: 'Որոնում',
-    heroKicker: 'Ծրագրավորման Ամբողջական Էկոհամակարգ · 0-ից Պրոֆեսիոնալ',
-    heroTitle: 'Սովորիր աշխարհի բոլոր ծրագրավորման լեզուները 0\u2011ից՝ կենդանի վիզուալներով',
+    heroKicker: 'Առանց Սերվերի Ծրագրավորման OS · ԱԲ Լաբ, Web IDE, P2P Թիմեր և 4.45Մլրդ+ Շաբլոն',
+    heroTitle: 'Սովորիր, Ստեղծիր ԱԲ Մոդելներ, Ծրագրավորիր Web IDE-ում և Համագործակցիր P2P',
     heroSubtitle:
-      'PROSCHOOL-ը միավորում է 1,000+ լեզուների ու կուրսերի 0-ից ուսուցումը, բազմաֆայլ Կոդի Ստուդիան, 100,000+ իրական գործիքներ, AweUI համակարգը, Ամբողջական Կայքերի Embed շարժիչը, Տվյալների Բազաների/API/Git սենյակները և պաշտոնական կնիքով քննությունները։',
-    heroSearchPlaceholder: 'Փնտրել լեզու կամ կուրս (Python, Rust, React, PostgreSQL, Docker)...',
+      'PROSCHOOL-ը միավորում է 1,020+ լեզուների ուսուցում, 100% բրաուզերային ԱԲ նեյրոնային լաբորատորիա, VS Code մակարդակի IDE, MS Teams տիպի P2P ալիքներ և զանգեր, 100,000+ գործիք և 4.45 միլիարդ+ համակցային շաբլոն։',
+    heroSearchPlaceholder: 'Փնտրել լեզու, ԱԲ մոդուլ, խնդիր կամ գործիք (Python, Attention, K8s)...',
     heroSearchBtn: 'Համընդհանուր Որոնում',
     darkMode: 'Մութ թեմա',
     lightMode: 'Լուսավոր թեմա',
     highContrastOn: 'Բարձր կոնտրաստ',
     footerDesc:
-      'Հայկական և միջազգային ծրագրավորման լիարժեք էկոհամակարգ՝ 1,000+ կուրս և լեզու, 100,000+ գործիք, AweUI, կայքերի Embed և պաշտոնական կնիքով վկայականներ։',
+      'Առանց սերվերի և ծախսի ծրագրավորման էկոհամակարգ՝ 1,020+ լեզու, ԱԲ Լաբ, VS Web IDE, Ալգորիթմական Արենա, POSIX տերմինալ, 100,000+ գործիք, 4.45Մլրդ+ շաբլոն և WebRTC P2P Թիմեր։',
     glossaryTitle: 'Ծրագրավորման Հայերեն-Անգլերեն Բառարան',
   },
 };

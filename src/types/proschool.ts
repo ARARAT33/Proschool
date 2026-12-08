@@ -1,5 +1,7 @@
 export type PlatformSection =
   | 'learn'
+  | 'ai'
+  | 'arena'
   | 'playground'
   | 'tools'
   | 'security'
