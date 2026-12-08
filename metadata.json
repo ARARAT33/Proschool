@@ -1,0 +1,6 @@
+{
+  "name": "PROSCHOOL",
+  "description": "Technical programming curriculum from zero to production across 1,000+ languages, interactive Code Studio, 100,000+ developer tools, Cybersecurity Lab, and Embed Vault.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
