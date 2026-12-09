@@ -34,6 +34,7 @@ jobs:
           printf "%s\\n" "$output"
           echo "$output" | grep -q '"protocolVersion":"2025-06-18"'
           echo "$output" | grep -q 'proschool_search_sources'
+          echo "$output" | grep -q 'proschool_local_workspace'
           ! echo "$output" | grep -q 'proschool_execute_code'
       - name: Production build
         run: bun run build
