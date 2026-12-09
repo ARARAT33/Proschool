@@ -2,7 +2,7 @@
  * Used ONLY when deployed to static hosts without Express server.ts.
  * Supports initialize negotiation, notifications/initialized (202), tools/list, and tools/call.
  */
-const MCP_VERSION = '2025-03-26';
+const MCP_VERSION = '2025-06-18';
 const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05', '2024-10-07'];
 const SERVER_INFO = {
   name: 'proschool-mcp',
