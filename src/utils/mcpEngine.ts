@@ -58,7 +58,7 @@ export interface McpJsonRpcResponse {
   };
 }
 
-export const MCP_PROTOCOL_VERSION = '2025-03-26';
+export const MCP_PROTOCOL_VERSION = '2025-06-18';
 export const SUPPORTED_MCP_VERSIONS = [
   '2025-06-18',
   '2025-03-26',
