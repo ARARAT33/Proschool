@@ -86,7 +86,7 @@ export const PROSCHOOL_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'proschool_search_catalog',
     description:
-      'Search PROSCHOOL across 1,020+ programming languages, 100K+ developer tools, AI neural modules, algorithms, embeds, and security labs.',
+      `Search the current PROSCHOOL catalog of ${LANGUAGES_CATALOG.length} programming-language tracks and ${TOOLS_CATALOG.length} developer utilities, plus books, AI modules, algorithms, embeds, and security labs.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -99,7 +99,7 @@ export const PROSCHOOL_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'proschool_get_curriculum',
     description:
-      'Retrieve full 6.0 ECTS academic curriculum, Bloom taxonomy level, Big-O complexity, common pitfalls, and runnable starter code for any language.',
+      'Retrieve the available lesson outline, difficulty, complexity notes, common pitfalls, and starter code for a catalogued programming language.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -142,7 +142,7 @@ export const PROSCHOOL_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'proschool_generate_blueprint',
     description:
-      'Synthesize a multi-file architecture scaffold from PROSCHOOL 4.45B+ combinatorial stack generator.',
+      'Generate a multi-file project scaffold from the available language, framework, and architecture presets.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -216,26 +216,26 @@ export const PROSCHOOL_MCP_TOOLS: McpToolDefinition[] = [
 export const PROSCHOOL_MCP_RESOURCES: McpResourceDefinition[] = [
   {
     uri: 'proschool://catalog/languages',
-    name: 'PROSCHOOL 1,020+ Language Curriculum Index',
-    description: 'Complete metadata summary of supported programming languages, ECTS weights, and runtimes.',
+    name: `PROSCHOOL ${LANGUAGES_CATALOG.length} Programming Language Tracks`,
+    description: 'Metadata and lesson outlines for the programming-language tracks available in this catalog.',
     mimeType: 'application/json',
   },
   {
     uri: 'proschool://catalog/books',
     name: 'PROSCHOOL Engineering Monographs & Textbooks Index',
-    description: 'Table of contents across 12 multi-chapter computer science monographs including CellKernel OS and GitOps CDNs.',
+    description: 'Titles, categories, and chapter counts for the engineering monographs included in this application.',
     mimeType: 'application/json',
   },
   {
     uri: 'proschool://catalog/tools',
-    name: 'PROSCHOOL 100K+ Developer Tool Registry',
+    name: `PROSCHOOL ${TOOLS_CATALOG.length} Developer Utilities`,
     description: 'Featured cryptography, network, CSS, data, and AST utilities.',
     mimeType: 'application/json',
   },
   {
     uri: 'proschool://curriculum/ects-standard',
-    name: 'Bologna 6.0 ECTS & Honours Grading Specification',
-    description: 'Independent First-Class / Upper Second-Class Honours assessment specification and ECDSA P-256 rubric.',
+    name: 'PROSCHOOL Curriculum Assessment Metadata',
+    description: 'In-platform learning-credit labels and assessment metadata. This is not an external accreditation.',
     mimeType: 'application/json',
   },
 ];
@@ -592,7 +592,7 @@ async function executeMcpTool(name: string, args: Record<string, unknown>): Prom
         LANGUAGES_CATALOG.find((l) => l.id.toLowerCase() === target || l.name.toLowerCase() === target) ??
         LANGUAGES_CATALOG.find((l) => l.name.toLowerCase().includes(target));
       if (!lang) {
-        throw new Error(`Language '${target}' not found in 1,020+ catalog.`);
+        throw new Error(`Language '${target}' not found. Available catalog tracks: ${LANGUAGES_CATALOG.length}.`);
       }
       const stepNum = Number(args.stepNumber);
       if (stepNum >= 1 && stepNum <= lang.lessons.length) {
@@ -737,9 +737,9 @@ export function generateOpenApiActionSchema(appOrigin = 'https://proschool.app')
     {
       openapi: '3.1.0',
       info: {
-        title: 'PROSCHOOL Static MCP & Chatbot Bridge',
+        title: 'PROSCHOOL MCP HTTP API',
         description:
-          'OpenAPI Action schema exposing PROSCHOOL 1,020+ courses, code runner, static diagnostics, scaffolds, and credential checks for ChatGPT Actions / Web Agents.',
+          'OpenAPI schema for the PROSCHOOL MCP tools, local code runner, static diagnostics, project scaffolds, source search, and credential checks.',
         version: '1.0.0',
       },
       servers: [{ url: appOrigin }],
