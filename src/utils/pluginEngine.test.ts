@@ -38,3 +38,15 @@ test('SHA-256 plugin returns the standard known digest', async () => {
   const result = await runLocalPlugin(plugin('hash', [{ op: 'sha256' }]), 'abc');
   assert.equal(result, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 });
+
+test('JSON flatten and JSON-to-CSV plugins handle nested data', async () => {
+  const flattened = await runLocalPlugin(plugin('flatten', [{ op: 'json-flatten' }]), '{"user":{"name":"Ada"}}');
+  assert.deepEqual(JSON.parse(flattened), { 'user.name': 'Ada' });
+  const csv = await runLocalPlugin(plugin('json-to-csv', [{ op: 'json-to-csv' }]), '[{"name":"Ada","city":"London"}]');
+  assert.equal(csv, 'name,city\nAda,London');
+});
+
+test('Markdown link extraction emits labels and destinations', async () => {
+  const result = await runLocalPlugin(plugin('links', [{ op: 'extract-markdown-links' }]), '[Docs](https://example.org/docs)');
+  assert.equal(result, 'Docs — https://example.org/docs');
+});
