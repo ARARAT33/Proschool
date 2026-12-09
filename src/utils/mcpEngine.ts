@@ -316,7 +316,9 @@ export async function handleMcpJsonRpc(
             version: '2.1.0',
           },
           instructions:
-            'PROSCHOOL MCP Server. Use proschool_search_catalog, proschool_search_sources, proschool_get_curriculum, proschool_get_book, proschool_execute_code, proschool_ide_diagnostics, proschool_generate_blueprint, proschool_developer_tools, proschool_ai_train_mlp, and proschool_verify_credential.',
+            options.allowCodeExecution === false
+              ? 'PROSCHOOL remote MCP endpoint. Code execution is disabled remotely. Use proschool_search_catalog, proschool_search_sources, proschool_get_curriculum, proschool_get_book, proschool_ide_diagnostics, proschool_generate_blueprint, proschool_developer_tools, proschool_ai_train_mlp, and proschool_verify_credential.'
+              : 'PROSCHOOL in-browser MCP bridge. Use proschool_search_catalog, proschool_search_sources, proschool_get_curriculum, proschool_get_book, proschool_execute_code, proschool_ide_diagnostics, proschool_generate_blueprint, proschool_developer_tools, proschool_ai_train_mlp, and proschool_verify_credential.',
         },
       };
     }
@@ -333,7 +335,7 @@ export async function handleMcpJsonRpc(
       return {
         jsonrpc: '2.0',
         id,
-        result: { tools: PROSCHOOL_MCP_TOOLS },
+        result: { tools: options.allowCodeExecution === false ? PROSCHOOL_MCP_TOOLS.filter((tool) => tool.name !== 'proschool_execute_code') : PROSCHOOL_MCP_TOOLS },
       };
     }
 
