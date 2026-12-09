@@ -202,7 +202,7 @@ export function EcosystemHub({
   const addBlock = (type: BuilderBlock['type']) => {
     const labels: Record<BuilderBlock['type'], [string, string, string]> = {
       header: ['PROSCHOOL Site', 'Primary Navigation Header', 'Sign In'],
-      hero: ['Next-Generation Engineering', 'Assemble production-grade landing pages and dashboards in minutes.', 'Get Started'],
+      hero: ['Engineering Workspace', 'Create a responsive project landing page or dashboard with the visual builder.', 'Get Started'],
       features: ['Core Capabilities', 'High-throughput runtime, security defaults, and multi-language tooling.', 'Learn More'],
       pricing: ['Flexible Plans', 'Starter, Pro, and Enterprise engineering tiers.', 'Select Plan'],
       faq: ['Frequently Asked Questions', 'Clear technical answers to common architecture questions.', 'Read More'],
@@ -1186,7 +1186,7 @@ export function EcosystemHub({
         );
       })()}
 
-      {/* TAB 7: PLUGINS, SELF-EVOLVING EXTENSIONS, CAN I USE, GLOSSARY & ROADMAP */}
+      {/* TAB 7: PLUGINS, EXTENSIONS, COMPATIBILITY, GLOSSARY & ROADMAP */}
       {activeTab === 'plugins' && (
         <div className="space-y-8">
           <div className="grid gap-6 lg:grid-cols-12">
@@ -1194,7 +1194,7 @@ export function EcosystemHub({
             <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-6 dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                 <Puzzle className="h-4 w-4" />
-                <span>Self-Evolving Plugins &amp; Extensions Hub ({plugins.length})</span>
+                <span>Plugin Registry &amp; Extensions Hub ({plugins.length})</span>
               </div>
               <div className="space-y-2">
                 {plugins.map((p) => (
