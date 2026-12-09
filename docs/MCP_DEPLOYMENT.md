@@ -64,3 +64,16 @@ Configure a local MCP client to launch the repository command. Example configura
 ```
 
 The stdio transport reads one JSON-RPC message per line and writes protocol responses to stdout. Diagnostic messages must go to stderr. The local transport exposes the same safe tools as the remote HTTP endpoint; server-side code execution remains disabled. This option does not make MCP remotely accessible over the internet.
+
+
+### Local workspace and safe command tools
+
+The stdio server additionally exposes `proschool_local_workspace`. Its workspace root is the configured `cwd` (or `PROSCHOOL_WORKSPACE` environment variable). It can:
+
+- list workspace files and directories;
+- read text files up to 2 MB;
+- search literal text in a bounded set of workspace files;
+- create or overwrite a text file up to 1 MB only when `confirmWrite=true` is supplied, and require `confirmOverwrite=true` for an existing file;
+- run a fixed read-only set of diagnostics: Git status/diff/log and Node/Python/Bun version checks.
+
+It deliberately has no delete operation and no arbitrary shell-string execution. Paths are restricted to the configured workspace, symbolic links are rejected, and the tool is not exposed by the remote HTTP MCP endpoint. This is a safer starting point for local computer workflows; it is not unrestricted operating-system control.
