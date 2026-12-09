@@ -26,6 +26,7 @@ test('tools/list returns registered tools with JSON-RPC envelope', async () => {
   assert.ok(Array.isArray(tools));
   assert.equal(tools.length, PROSCHOOL_MCP_TOOLS.length);
   assert.ok(tools.some((tool: any) => tool.name === 'proschool_search_catalog'));
+  assert.ok(tools.some((tool: any) => tool.name === 'proschool_search_sources'));
 });
 
 test('tools/call executes a deterministic utility and returns MCP text content', async () => {
