@@ -33,3 +33,10 @@ test.after(async () => {
   await fs.rm(root, { recursive: true, force: true });
   delete process.env.PROSCHOOL_WORKSPACE;
 });
+
+test('local workspace hides credential files from reads and listings', async () => {
+  await fs.writeFile(path.join(root, '.env'), 'SECRET=value', 'utf8');
+  await assert.rejects(executeLocalWorkspaceTool({ action: 'read_file', path: '.env' }), /credential and secret files/);
+  const listed = await executeLocalWorkspaceTool({ action: 'list_files', path: '.' });
+  assert.ok(!listed.entries?.some((entry: any) => entry.name === '.env'));
+});
