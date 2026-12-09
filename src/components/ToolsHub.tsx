@@ -1,6 +1,7 @@
 import { Check, Copy, Play, RotateCcw, Search, Sparkles, Wrench } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { TOOL_CATEGORIES } from '../data/toolsCatalog';
+import { PluginMarketplace } from './PluginMarketplace';
 import type { ToolCategoryId, ToolItem } from '../types/proschool';
 import { runMultiLanguageScript } from '../utils/codeRunner';
 import { synthesizeParametricToolCode, TOTAL_COMBINATORIAL_TOOLS } from '../utils/combinatorialEngine';
@@ -1011,6 +1012,8 @@ export function ToolsHub({ tools, selectedToolId, onSelectTool }: ToolsHubProps)
           </p>
         </div>
       </div>
+
+      <PluginMarketplace />
 
       {/* Active Interactive Tool Workbench */}
       <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
