@@ -9,6 +9,7 @@ import { synthesizeCombinatorialProject } from './combinatorialEngine';
 import { sha256HexSync } from './frontierLabEngine';
 import { runIdeStaticDiagnostics } from './ideEngine';
 import { searchPlatform } from './searchEngine';
+import { translateWithMyMemory } from './translationEngine';
 import {
   analyzeShannonEntropy,
   calculateSubnet,
@@ -107,6 +108,19 @@ export const PROSCHOOL_MCP_TOOLS: McpToolDefinition[] = [
         limit: { type: 'number', description: 'Maximum results (1-20)' },
       },
       required: ['provider', 'query'],
+    },
+  },
+  {
+    name: 'proschool_translate_text',
+    description: 'Translate text through MyMemory for supported language pairs. A single request is limited to 5,000 characters; provider daily quotas and pair coverage apply.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: 'Text to translate (up to 5,000 characters)' },
+        sourceLanguage: { type: 'string', description: 'Source ISO language code, e.g. en, hy, ru' },
+        targetLanguage: { type: 'string', description: 'Target ISO language code, e.g. en, hy, ru' },
+      },
+      required: ['text', 'sourceLanguage', 'targetLanguage'],
     },
   },
   {
@@ -317,7 +331,7 @@ export async function handleMcpJsonRpc(
           },
           instructions:
             options.allowCodeExecution === false
-              ? 'PROSCHOOL remote MCP endpoint. Code execution is disabled remotely. Use proschool_search_catalog, proschool_search_sources, proschool_get_curriculum, proschool_get_book, proschool_ide_diagnostics, proschool_generate_blueprint, proschool_developer_tools, proschool_ai_train_mlp, and proschool_verify_credential.'
+              ? 'PROSCHOOL remote MCP endpoint. Code execution is disabled remotely. Use proschool_search_catalog, proschool_search_sources, proschool_translate_text, proschool_get_curriculum, proschool_get_book, proschool_ide_diagnostics, proschool_generate_blueprint, proschool_developer_tools, proschool_ai_train_mlp, and proschool_verify_credential.'
               : 'PROSCHOOL in-browser MCP bridge. Use proschool_search_catalog, proschool_search_sources, proschool_get_curriculum, proschool_get_book, proschool_execute_code, proschool_ide_diagnostics, proschool_generate_blueprint, proschool_developer_tools, proschool_ai_train_mlp, and proschool_verify_credential.',
         },
       };
@@ -695,6 +709,13 @@ async function executeMcpTool(name: string, args: Record<string, unknown>): Prom
       } finally {
         clearTimeout(timeout);
       }
+    }
+
+    case 'proschool_translate_text': {
+      const text = String(args.text ?? '');
+      const sourceLanguage = String(args.sourceLanguage ?? '');
+      const targetLanguage = String(args.targetLanguage ?? '');
+      return await translateWithMyMemory(text, sourceLanguage, targetLanguage);
     }
 
     case 'proschool_get_curriculum': {
