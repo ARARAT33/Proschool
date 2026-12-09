@@ -10,7 +10,7 @@ process.env.PROSCHOOL_WORKSPACE = root;
 
 test('local workspace can create, read, list, and search a file after confirmation', async () => {
   const written = await executeLocalWorkspaceTool({ action: 'write_file', path: 'notes/demo.txt', content: 'Local MCP workspace test', confirmWrite: true });
-  assert.equal(written.bytesWritten, 25);
+  assert.equal(written.bytesWritten, 24);
   const read = await executeLocalWorkspaceTool({ action: 'read_file', path: 'notes/demo.txt' });
   assert.equal(read.content, 'Local MCP workspace test');
   const listed = await executeLocalWorkspaceTool({ action: 'list_files', path: 'notes' });
