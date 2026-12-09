@@ -223,6 +223,27 @@ async function handleStaticFallbackRpc(req) {
   return { jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not found: ' + String(method) } };
 }
 
+function mcpTransportError(status, message) {
+  return new Response(
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: null,
+      error: { code: -32000, message },
+      transport: 'unavailable',
+    }),
+    {
+      status,
+      headers: {
+        ...CORS_HEADERS,
+        'Cache-Control': 'no-store',
+      },
+    }
+  );
+}
+
+// A service worker can only proxy requests made by pages it controls. It is not
+// a remotely reachable MCP server and must never manufacture successful HTTP
+// JSON-RPC responses when the origin has no real backend.
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
@@ -233,7 +254,8 @@ self.addEventListener('fetch', (event) => {
     pathname === '/mcp/' ||
     pathname === '/mcp/rpc' ||
     pathname === '/mcp/tools' ||
-    pathname === '/mcp/sse';
+    pathname === '/mcp/sse' ||
+    pathname === '/mcp/messages';
 
   if (!isMcpEndpoint) return;
 
@@ -242,67 +264,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (pathname === '/mcp/sse') {
-    const endpointEvent = `event: endpoint\ndata: ${self.location.origin}/mcp\n\n`;
-    event.respondWith(
-      new Response(endpointEvent, {
-        status: 200,
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Content-Type': 'text/event-stream; charset=utf-8',
-          'Cache-Control': 'no-cache',
-        },
-      })
-    );
-    return;
-  }
-
-  if (event.request.method === 'GET') {
-    const rpcMethod = url.searchParams.get('method') || (pathname === '/mcp/tools' ? 'tools/list' : 'initialize');
-    const rpcReq = { jsonrpc: '2.0', id: 1, method: rpcMethod, params: {} };
-    event.respondWith(
-      (async () => {
-        try {
-          return await fetch(event.request);
-        } catch {
-          const live = await forwardToLiveWindowClient(rpcReq);
-          const body = live || (await handleStaticFallbackRpc(rpcReq));
-          return new Response(JSON.stringify(body, null, 2), { status: 200, headers: CORS_HEADERS });
-        }
-      })()
-    );
-    return;
-  }
-
-  if (event.request.method === 'POST') {
-    const cloned = event.request.clone();
-    event.respondWith(
-      (async () => {
-        try {
-          const networkRes = await fetch(event.request);
-          if (networkRes.ok || networkRes.status === 202) {
-            return networkRes;
-          }
-        } catch {
-          // Offline / static hosting fallback below
-        }
-
-        let rpcReq;
-        try {
-          rpcReq = await cloned.json();
-        } catch {
-          return new Response(
-            JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }),
-            { status: 400, headers: CORS_HEADERS }
-          );
-        }
-        if (rpcReq && (!('id' in rpcReq) || (rpcReq.method && rpcReq.method.startsWith('notifications/')))) {
-          return new Response(null, { status: 202, headers: CORS_HEADERS });
-        }
-        const live = await forwardToLiveWindowClient(rpcReq);
-        const body = live || (await handleStaticFallbackRpc(rpcReq));
-        return new Response(JSON.stringify(body, null, 2), { status: 200, headers: CORS_HEADERS });
-      })()
-    );
-  }
+  event.respondWith((async () => {
+    try {
+      const networkResponse = await fetch(event.request);
+      const contentType = networkResponse.headers.get('content-type') || '';
+      if (networkResponse.ok && !contentType.includes('application/json') && !contentType.includes('text/event-stream')) {
+        return mcpTransportError(
+          502,
+          'The configured /mcp route returned a web page instead of an MCP JSON/SSE response. Deploy the API runtime before connecting external MCP clients.'
+        );
+      }
+      return networkResponse;
+    } catch {
+      return mcpTransportError(
+        503,
+        'No MCP HTTP runtime is available at this origin. The in-browser PROSCHOOL bridge works only inside the open app and is not a remote MCP server.'
+      );
+    }
+  })());
 });
