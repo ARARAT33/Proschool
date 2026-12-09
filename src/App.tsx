@@ -195,7 +195,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // WebMCP Universal Browser Bridge + Static /mcp Service Worker HTTP Endpoint
+  // In-browser WebMCP bridge. The PWA service worker owns the root scope.
   useEffect(() => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://proschool.app';
     window.PROSCHOOL_MCP = {
@@ -204,26 +204,6 @@ export default function App() {
       mcpUrl: `${origin}/mcp`,
       tools: PROSCHOOL_MCP_TOOLS,
       callRpc: (req) => handleMcpJsonRpc({ jsonrpc: '2.0', id: req.id ?? 1, method: req.method, params: req.params }),
-    };
-
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/mcp-sw.js', { scope: '/' }).catch(() => {
-        // ignore SW registration failure in restricted sandboxes
-      });
-    }
-
-    const onSwMcpBridge = async (e: MessageEvent) => {
-      const payload = e.data;
-      if (
-        payload &&
-        typeof payload === 'object' &&
-        payload.channel === 'proschool-mcp-sw' &&
-        payload.request &&
-        e.ports?.[0]
-      ) {
-        const res = await handleMcpJsonRpc(payload.request);
-        e.ports[0].postMessage(res);
-      }
     };
 
     const onWebMcpMessage = async (e: MessageEvent) => {
@@ -291,10 +271,8 @@ export default function App() {
     }
 
     window.addEventListener('message', onWebMcpMessage);
-    navigator.serviceWorker?.addEventListener('message', onSwMcpBridge);
     return () => {
       window.removeEventListener('message', onWebMcpMessage);
-      navigator.serviceWorker?.removeEventListener('message', onSwMcpBridge);
     };
   }, []);
 
