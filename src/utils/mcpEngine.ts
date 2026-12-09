@@ -125,7 +125,7 @@ export const PROSCHOOL_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'proschool_execute_code',
     description:
-      'Execute deterministic JavaScript, TypeScript, Python, or SQL snippets cleanly and return stdout, stderr, duration, and execution trace.',
+      'Run supported JavaScript, TypeScript, Python, or SQL snippets in the local browser sandbox. Remote MCP endpoints disable code execution for server safety.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -278,7 +278,10 @@ export const PROSCHOOL_MCP_PROMPTS: McpPromptDefinition[] = [
   },
 ];
 
-export async function handleMcpJsonRpc(request: McpJsonRpcRequest): Promise<McpJsonRpcResponse> {
+export async function handleMcpJsonRpc(
+  request: McpJsonRpcRequest,
+  options: { allowCodeExecution?: boolean } = {}
+): Promise<McpJsonRpcResponse> {
   const id = request?.id ?? null;
   if (!request || request.jsonrpc !== '2.0' || typeof request.method !== 'string') {
     return {
@@ -545,6 +548,9 @@ export async function handleMcpJsonRpc(request: McpJsonRpcRequest): Promise<McpJ
       const args = (params.arguments ?? {}) as Record<string, unknown>;
 
       try {
+        if (toolName === 'proschool_execute_code' && options.allowCodeExecution === false) {
+          throw new Error('Remote code execution is disabled on HTTP MCP endpoints. Use the in-browser PROSCHOOL IDE for sandboxed code exercises.');
+        }
         const output = await executeMcpTool(toolName, args);
         return {
           jsonrpc: '2.0',
