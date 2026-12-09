@@ -33,7 +33,7 @@ for await (const line of input) {
       }
       if (responses.length) writeMessage(responses);
     } else if (isMcpNotification(payload)) {
-      await handleMcpJsonRpc(payload, { allowCodeExecution: false });
+      await handleMcpJsonRpc(payload as Parameters<typeof handleMcpJsonRpc>[0], { allowCodeExecution: false });
     } else {
       writeMessage(await handleMcpJsonRpc(payload as Parameters<typeof handleMcpJsonRpc>[0], { allowCodeExecution: false }));
     }
