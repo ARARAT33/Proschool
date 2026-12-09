@@ -1,6 +1,6 @@
 export type PluginStep = { op: string; value?: string; find?: string; replace?: string; width?: number };
 export type LocalPlugin = { id: string; name: string; category: string; description: string; version: number; inputLabel?: string; steps: PluginStep[] };
-export const SAFE_PLUGIN_OPERATIONS = ['trim','normalize-newlines','remove-empty-lines','uppercase','lowercase','title-case','slugify','dedupe-lines','sort-lines','word-report','extract-urls','extract-emails','markdown-toc','json-pretty','json-minify','json-keys','csv-to-json','base64-encode','base64-decode','url-encode','url-decode','html-escape','strip-html','reverse','unique-words','number-lines','markdown-checklist','query-to-json','json-to-query','sha256','wrap-80'] as const;
+export const SAFE_PLUGIN_OPERATIONS = ['trim','normalize-newlines','remove-empty-lines','uppercase','lowercase','title-case','slugify','dedupe-lines','sort-lines','word-report','extract-urls','extract-emails','markdown-toc','extract-markdown-links','json-pretty','json-minify','json-keys','json-flatten','csv-to-json','json-to-csv','base64-encode','base64-decode','url-encode','url-decode','html-escape','strip-html','reverse','unique-words','number-lines','markdown-checklist','query-to-json','json-to-query','sha256','wrap-80'] as const;
 
 function parseCsv(text: string): string[][] {
   const rows: string[][]=[]; let row:string[]=[]; let cell=''; let quoted=false;
@@ -28,9 +28,12 @@ export async function runLocalPlugin(plugin:LocalPlugin,input:string):Promise<st
    case 'extract-urls':value=[...new Set(value.match(/https?:\/\/[^\s<>"')\]]+/gi)??[])].join('\n');break;
    case 'extract-emails':value=[...new Set(value.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)??[])].join('\n');break;
    case 'markdown-toc':value=value.split(/\r?\n/).filter(x=>/^#{1,6}\s+/.test(x)).map(x=>{const n=x.match(/^#+/)?.[0].length??1;const t=x.replace(/^#+\s+/,'').trim();return '  '.repeat(n-1)+'- ['+t+'](#'+t.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu,'').replace(/\s+/g,'-')+')';}).join('\n');break;
+   case 'extract-markdown-links':value=[...value.matchAll(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g)].map(m=>m[1]+' — '+m[2]).join('\n');break;
    case 'json-pretty':value=JSON.stringify(JSON.parse(value),null,2);break;
    case 'json-minify':value=JSON.stringify(JSON.parse(value));break;
    case 'json-keys':{const x=JSON.parse(value);if(!x||typeof x!=='object'||Array.isArray(x))throw new Error('Expected a JSON object.');value=Object.keys(x).join('\n');break;}
+   case 'json-flatten':{const input=JSON.parse(value);const out:Record<string,unknown>={};const walk=(v:unknown,prefix:string)=>{if(v&&typeof v==='object'&&!Array.isArray(v)){for(const [k,child] of Object.entries(v as Record<string,unknown>))walk(child,prefix?prefix+'.'+k:k);}else out[prefix||'$']=v;};walk(input,'');value=JSON.stringify(out,null,2);break;}
+   case 'json-to-csv':{const rows=JSON.parse(value);if(!Array.isArray(rows)||!rows.every((row:any)=>row&&typeof row==='object'&&!Array.isArray(row)))throw new Error('Expected a JSON array of objects.');const headers=[...new Set(rows.flatMap((row:Record<string,unknown>)=>Object.keys(row)))];const quote=(v:unknown)=>{const text=typeof v==='string'?v:JSON.stringify(v??'');return /[",\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;};value=[headers.map(quote).join(','),...rows.map((row:Record<string,unknown>)=>headers.map(h=>quote(row[h])).join(','))].join('\n');break;}
    case 'csv-to-json':{const rows=parseCsv(value);const heads=rows.shift()??[];value=JSON.stringify(rows.map(row=>Object.fromEntries(heads.map((h,i)=>[h,row[i]??'']))),null,2);break;}
    case 'base64-encode':value=b64Encode(value);break;
    case 'base64-decode':value=b64Decode(value);break;
