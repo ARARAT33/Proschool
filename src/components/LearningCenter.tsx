@@ -1124,7 +1124,7 @@ export function LearningCenter({
                       onClick: () => onOpenLabTab('cloud'),
                     },
                     {
-                      label: locale === 'hy' ? '4.45B+ Շաբլոններ' : '4.45B+ Blueprints',
+                      label: locale === 'hy' ? 'Շաբլոններ' : 'Project Templates',
                       sub: 'Multi-File Stack Synth',
                       Icon: Layers,
                       onClick: () => onNavigateSection('ecosystem'),
@@ -1181,7 +1181,7 @@ export function LearningCenter({
           <div className="mt-7 grid grid-cols-2 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-slate-50 sm:grid-cols-4 sm:divide-x sm:divide-y-0 dark:border-slate-800 dark:divide-slate-800 dark:bg-slate-900">
             <div className="p-4">
               <div className="font-display text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
-                {languages.length.toLocaleString('en-US')}+ · {totalLessons.toLocaleString('en-US')}
+                {languages.length.toLocaleString('en-US')} · {totalLessons.toLocaleString('en-US')}
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400">
                 Languages · 0-to-Pro Lessons
@@ -1189,10 +1189,10 @@ export function LearningCenter({
             </div>
             <div className="p-4">
               <div className="font-display text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
-                4.45B+ · 1.24B+
+                Project Builder · Plugin Marketplace
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400">
-                Project Scaffolds · Tool Matrix (100K+ Instant)
+                Reusable Project Scaffolds · Browser Plugins
               </div>
             </div>
             <div className="p-4">
