@@ -1005,7 +1005,7 @@ export function ToolsHub({ tools, selectedToolId, onSelectTool }: ToolsHubProps)
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-bold text-slate-900 dark:text-white">
-            Developer Tools Studio ({tools.length.toLocaleString('en-US')}+ Live Utilities)
+            Developer Tools Studio ({tools.length.toLocaleString('en-US')} Browser Utilities)
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             Select any engineering tool — encoding, cryptography, subnetting, JSON/CSV, CSS generators, SQL, or DevOps templates. Everything runs locally.
@@ -1081,13 +1081,13 @@ export function ToolsHub({ tools, selectedToolId, onSelectTool }: ToolsHubProps)
         </div>
       </div>
 
-      {/* Parametric Tool Kernel Synthesizer (1.24B+ Configs) */}
+      {/* Parameterized Tool Kernel Synthesizer */}
       <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Parametric Utility Kernel Synthesizer ({TOTAL_COMBINATORIAL_TOOLS.toLocaleString('en-US')}+ Permutations)</span>
+              <span>Parametric Utility Kernel Synthesizer ({TOTAL_COMBINATORIAL_TOOLS.toLocaleString('en-US')} theoretical combinations)</span>
             </div>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Compose custom zero-dependency utility scripts on demand across Domain × Input × Output × Validation strictness.
@@ -1175,7 +1175,7 @@ export function ToolsHub({ tools, selectedToolId, onSelectTool }: ToolsHubProps)
         </div>
       </div>
 
-      {/* Search & Category Filter for 100,000+ Tools */}
+      {/* Search & Category Filter for available utilities */}
       <div className="mb-5 space-y-3">
         <div className="relative max-w-xl">
           <Search
