@@ -332,7 +332,7 @@ export async function handleMcpJsonRpc(
           instructions:
             options.allowCodeExecution === false
               ? 'PROSCHOOL remote MCP endpoint. Code execution is disabled remotely. Use proschool_search_catalog, proschool_search_sources, proschool_translate_text, proschool_get_curriculum, proschool_get_book, proschool_ide_diagnostics, proschool_generate_blueprint, proschool_developer_tools, proschool_ai_train_mlp, and proschool_verify_credential.'
-              : 'PROSCHOOL in-browser MCP bridge. Use proschool_search_catalog, proschool_search_sources, proschool_get_curriculum, proschool_get_book, proschool_execute_code, proschool_ide_diagnostics, proschool_generate_blueprint, proschool_developer_tools, proschool_ai_train_mlp, and proschool_verify_credential.',
+              : 'PROSCHOOL in-browser MCP bridge. Use proschool_search_catalog, proschool_search_sources, proschool_translate_text, proschool_get_curriculum, proschool_get_book, proschool_execute_code, proschool_ide_diagnostics, proschool_generate_blueprint, proschool_developer_tools, proschool_ai_train_mlp, and proschool_verify_credential.',
         },
       };
     }
