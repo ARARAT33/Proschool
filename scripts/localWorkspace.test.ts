@@ -14,9 +14,9 @@ test('local workspace can create, read, list, and search a file after confirmati
   const read = await executeLocalWorkspaceTool({ action: 'read_file', path: 'notes/demo.txt' });
   assert.equal(read.content, 'Local MCP workspace test');
   const listed = await executeLocalWorkspaceTool({ action: 'list_files', path: 'notes' });
-  assert.ok(listed.entries.some((entry: any) => entry.name === 'demo.txt'));
+  assert.ok(listed.entries?.some((entry: any) => entry.name === 'demo.txt'));
   const search = await executeLocalWorkspaceTool({ action: 'search_text', query: 'workspace test' });
-  assert.equal(search.matches.length, 1);
+  assert.equal(search.matches?.length, 1);
 });
 
 test('local workspace requires explicit overwrite confirmation and blocks path traversal', async () => {
