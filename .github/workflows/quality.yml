@@ -30,7 +30,7 @@ jobs:
         run: bun run test
       - name: Local stdio MCP smoke test
         run: |
-          output="$(printf '%s\\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | bun scripts/mcp-stdio.ts)"
+          output="$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | bun scripts/mcp-stdio.ts)"
           echo "$output" | grep -q '"protocolVersion":"2025-06-18"'
           echo "$output" | grep -q 'proschool_search_sources'
           ! echo "$output" | grep -q 'proschool_execute_code'
