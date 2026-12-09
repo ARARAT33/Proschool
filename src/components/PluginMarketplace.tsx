@@ -85,7 +85,8 @@ export function PluginMarketplace() {
           </div>
           <span className="text-xs tabular-nums text-slate-500">{visible.length} / {plugins.length}</span>
         </div>
-        {plugins.length === 0 ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-950">Loading plugin registry…</p> : <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {plugins.length === 0 ? <p role={error ? 'alert' : 'status'} className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-950">{error || 'Loading plugin registry…'}</p> : <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {visible.length === 0 && <p className="col-span-full rounded-lg bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-950">No plugins match this search.</p>}
           {visible.map((plugin) => <button key={plugin.id} type="button" onClick={() => { setSelectedId(plugin.id); setOutput(''); setError(''); }} className={`min-w-0 rounded-xl border p-3 text-left transition-colors ${selected?.id === plugin.id ? 'border-violet-500 bg-violet-50/70 dark:bg-violet-950/30' : 'border-slate-200 hover:border-slate-400 dark:border-slate-700'}`}>
             <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-semibold uppercase tracking-wide text-violet-700 dark:text-violet-300">{plugin.category}</span>{selected?.id === plugin.id && <Check className="h-4 w-4 text-violet-600" />}</div>
             <div className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{plugin.name}</div>
