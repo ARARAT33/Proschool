@@ -35,4 +35,6 @@ GitHub Pages, ordinary static hosting, and the current AI Studio static deployme
 
 ## Security and scope
 
+The public HTTP endpoint intentionally omits `proschool_execute_code` from `tools/list`. That code runner remains available only in the browser IDE, where execution stays on the user's device. Do not expose `new Function`-based browser execution in a Node.js server process.
+
 The endpoint exposes the tools already registered in `src/utils/mcpEngine.ts`. Code execution capabilities must remain sandboxed; do not expose arbitrary host shell execution through a public unauthenticated endpoint. Add authentication and per-user quotas before adding tools that access private files, networks, accounts, or external write operations.
