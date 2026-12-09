@@ -10,7 +10,7 @@ PROSCHOOL is a browser-first software learning and engineering workspace. It com
 - **Books and research:** in-platform engineering monographs plus searches against Open Library, Google Books, Crossref, and Wikipedia. Users can also add a custom JSON search endpoint and search supported text/code files locally.
 - **Plugins:** 30 starter declarative plugins run in the browser using an explicit operation allowlist. They cannot execute generated JavaScript, access the shell, read the filesystem, or make network requests.
 - **PWA:** installable web app with offline precaching, including the plugin registry.
-- **MCP:** local stdio transport for MCP clients without hosting, plus a stateless HTTP function adapter for deployments that support Node.js functions.
+- **MCP:** local stdio transport with guarded workspace file access and fixed read-only diagnostics, plus a stateless HTTP function adapter for deployments that support Node.js functions.
 
 ## Run locally
 
