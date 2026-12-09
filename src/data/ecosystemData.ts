@@ -355,7 +355,7 @@ const MENU_GROUPS: { group: string; section: EcosystemMenuItem['section']; subTa
   {
     group: 'Academy & Curricula',
     section: 'learn',
-    badge: '10K+',
+    badge: 'LEARN',
     items: [
       '0-to-Pro Engineering Foundations', 'HTML5 & Semantic Accessibility', 'CSS3 Grid, Flexbox & Keyframes',
       'JavaScript ES2025 & Event Loop', 'TypeScript Strict Type Systems', 'React 19 & Component Architecture',
