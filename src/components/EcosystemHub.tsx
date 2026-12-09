@@ -135,7 +135,7 @@ export function EcosystemHub({
   const [selectedTemplateId, setSelectedTemplateId] = useState(PROJECT_TEMPLATES[0].id);
   const [selectedTplFileIdx, setSelectedTplFileIdx] = useState(0);
 
-  // Combinatorial 4.45B+ Blueprint Matrix State
+  // Project blueprint matrix state
   const [comboSel, setComboSel] = useState({
     languageId: 'typescript',
     frameworkId: 'webrtc-mesh',
@@ -179,7 +179,7 @@ export function EcosystemHub({
     { id: 'frameworks', label: `Frameworks (${FRAMEWORKS_CATALOG.length})` },
     { id: 'databases', label: `Databases (${DATABASES_CATALOG.length}) & ER` },
     { id: 'api-studio', label: 'API Testing Studio' },
-    { id: 'git-templates', label: `Git & 4.45B+ Templates` },
+    { id: 'git-templates', label: 'Git & Project Templates' },
     { id: 'analyzer-tests', label: 'Static Analyzer & Unit Tests' },
     { id: 'plugins', label: 'Plugins · Can I Use · Glossary' },
     { id: 'mcp', label: locale === 'hy' ? 'AI MCP Կամուրջ (Չաթբոթ)' : 'AI MCP Server & Chatbot Bridge' },
@@ -243,13 +243,13 @@ export function EcosystemHub({
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-            Self-Evolving Unified Software Engineering Environment
+            Unified Software Engineering Workspace
           </div>
           <h1 className="font-display text-3xl font-bold text-slate-900 dark:text-white">
             PROSCHOOL Ecosystem &amp; Engineering Studios
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Visual site builder, 42 framework benchmarks, 15 database engines, API client studio, interactive Git DAG, 4.45B+ combinatorial project scaffolds, static AST analyzer, and unit test lab.
+            Visual site builder, framework and database references, API client studio, interactive Git DAG, project scaffolds, static code analysis, and unit-test tools.
           </p>
         </div>
       </div>
@@ -915,7 +915,7 @@ export function EcosystemHub({
               </div>
             </div>
 
-            {/* 4.45B+ Combinatorial Blueprint Synthesizer Matrix */}
+            {/* Project Blueprint Synthesizer Matrix */}
             <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
                 <div>
