@@ -125,7 +125,15 @@ export function McpStudio({ locale = 'en' }: McpStudioProps) {
         }),
       });
       const sessionId = initRes.headers.get('mcp-session-id') || '';
+      const initContentType = initRes.headers.get('content-type') || '';
+      if (!initRes.ok || !initContentType.includes('application/json')) {
+        const bodyPreview = (await initRes.text()).slice(0, 500);
+        throw new Error(`Initialize returned HTTP ${initRes.status} (${initContentType || 'unknown content type'}), not an MCP JSON response. ${bodyPreview}`);
+      }
       const initData = await initRes.json();
+      if (initData?.jsonrpc !== '2.0' || !initData?.result?.protocolVersion) {
+        throw new Error('Initialize response is not a valid MCP JSON-RPC initialize result.');
+      }
 
       const notifRes = await fetch(customMcpUrl, {
         method: 'POST',
@@ -143,28 +151,37 @@ export function McpStudio({ locale = 'en' }: McpStudioProps) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Accept: 'application/json, text/event-stream',
+          Accept: 'application/json',
           ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}),
         },
         body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
       });
+      const toolsContentType = toolsRes.headers.get('content-type') || '';
+      if (!toolsRes.ok || !toolsContentType.includes('application/json')) {
+        const bodyPreview = (await toolsRes.text()).slice(0, 500);
+        throw new Error(`tools/list returned HTTP ${toolsRes.status} (${toolsContentType || 'unknown content type'}). ${bodyPreview}`);
+      }
       const data = await toolsRes.json();
-      const count = Array.isArray(data?.result?.tools) ? data.result.tools.length : PROSCHOOL_MCP_TOOLS.length;
-      const negotiated = initData?.result?.protocolVersion || MCP_PROTOCOL_VERSION;
+      const count = Array.isArray(data?.result?.tools) ? data.result.tools.length : 0;
+      const validToolsResponse = data?.jsonrpc === '2.0' && count > 0;
+      const negotiated = initData.result.protocolVersion;
+      const ok = initRes.ok && notifRes.ok && toolsRes.ok && validToolsResponse;
       setUrlTestStatus({
-        ok: initRes.ok && toolsRes.ok && data?.jsonrpc === '2.0',
-        label: `HTTP ${toolsRes.status} · Real MCP Endpoint Active (v${negotiated})`,
+        ok,
+        label: ok
+          ? `HTTP ${toolsRes.status} · MCP Endpoint Verified (v${negotiated})`
+          : 'MCP endpoint responded, but protocol verification failed',
         detail: `initialize=${initRes.status}, notify=${notifRes.status}, tools/list=${count} tools${sessionId ? ` · Session=${sessionId.slice(0, 8)}` : ''}`,
       });
       setRpcResponse(JSON.stringify({ initialize: initData, toolsList: data }, null, 2));
-    } catch {
+    } catch (error) {
       const localFallback = await handleMcpJsonRpc({ jsonrpc: '2.0', id: Date.now(), method: 'tools/list' });
       setUrlTestStatus({
-        ok: true,
-        label: 'Browser In-Memory MCP Gateway Verified',
-        detail: `Live HTTP endpoint unreachable in this context — in-memory MCP gateway responded with ${PROSCHOOL_MCP_TOOLS.length} tools.`,
+        ok: false,
+        label: 'Remote MCP HTTP endpoint is not available',
+        detail: `${error instanceof Error ? error.message : 'HTTP verification failed'} Browser-local tools are available only inside this open PROSCHOOL page; they do not make the remote URL an MCP server.`,
       });
-      setRpcResponse(JSON.stringify(localFallback, null, 2));
+      setRpcResponse(JSON.stringify({ remoteError: error instanceof Error ? error.message : 'HTTP verification failed', browserLocalFallback: localFallback }, null, 2));
     } finally {
       setTestingUrl(false);
     }
@@ -240,8 +257,8 @@ export function McpStudio({ locale = 'en' }: McpStudioProps) {
           </h2>
           <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
             {isHy
-              ? 'Միացրեք ցանկացած ԱԲ չաթբոթ կամ MCP կլիենտ ուղղակի URL-ով (/mcp Streamable HTTP JSON-RPC 2.0, /mcp/sse, /mcp/messages, OpenAPI 3.1 կամ տեղային stdio)` լրիվ initialize, notifications/initialized և tools/list հավաստագրմամբ։'
-              : 'Connect any AI client via URL only (/mcp Streamable HTTP JSON-RPC 2.0, /mcp/sse + /mcp/messages, OpenAPI 3.1, or local stdio script) with full initialize, notifications/initialized, and tools/list support.'}
+              ? 'Միացրեք համատեղելի MCP կլիենտին իրական Streamable HTTP endpoint-ին՝ /mcp հասցեով։ Static hosting-ը ինքնուրույն չի կարող սպասարկել արտաքին MCP POST հարցումներ։'
+              : 'Connect a compatible MCP client to the Streamable HTTP endpoint at /mcp. Static hosting alone cannot serve external MCP POST requests.'}
           </p>
         </div>
 
