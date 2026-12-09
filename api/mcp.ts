@@ -110,7 +110,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (method === 'GET' && query.openapi === '1') {
     const origin = getOrigin(req);
-    res.setHeader('Content-Type', 'application/yaml; charset=utf-8');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.end(generateOpenApiActionSchema(origin));
     return;
   }
