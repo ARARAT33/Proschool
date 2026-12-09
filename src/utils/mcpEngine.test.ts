@@ -27,6 +27,7 @@ test('tools/list returns registered tools with JSON-RPC envelope', async () => {
   assert.equal(tools.length, PROSCHOOL_MCP_TOOLS.length);
   assert.ok(tools.some((tool: any) => tool.name === 'proschool_search_catalog'));
   assert.ok(tools.some((tool: any) => tool.name === 'proschool_search_sources'));
+  assert.ok(tools.some((tool: any) => tool.name === 'proschool_translate_text'));
   const remote = await handleMcpJsonRpc({ jsonrpc: '2.0', id: 10, method: 'tools/list' }, { allowCodeExecution: false });
   const remoteTools = (remote.result as any).tools;
   assert.ok(!remoteTools.some((tool: any) => tool.name === 'proschool_execute_code'));
