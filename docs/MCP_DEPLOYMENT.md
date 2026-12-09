@@ -76,4 +76,4 @@ The stdio server additionally exposes `proschool_local_workspace`. Its workspace
 - create or overwrite a text file up to 1 MB only when `confirmWrite=true` is supplied, and require `confirmOverwrite=true` for an existing file;
 - run a fixed read-only set of diagnostics: Git status/diff/log and Node/Python/Bun version checks.
 
-It deliberately has no delete operation and no arbitrary shell-string execution. Paths are restricted to the configured workspace, symbolic links are rejected, and the tool is not exposed by the remote HTTP MCP endpoint. This is a safer starting point for local computer workflows; it is not unrestricted operating-system control.
+It deliberately has no delete operation and no arbitrary shell-string execution. Paths are restricted to the configured workspace, symbolic links and Git/build folders are rejected, credential files such as `.env` and private keys are hidden, and the tool is not exposed by the remote HTTP MCP endpoint. This is a safer starting point for local computer workflows; it is not unrestricted operating-system control.
