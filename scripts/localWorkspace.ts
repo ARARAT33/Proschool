@@ -1,0 +1,141 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+export const LOCAL_WORKSPACE_TOOL = {
+  name: 'proschool_local_workspace',
+  description: 'Local-only workspace helper available only through the stdio MCP process. It can list/read/search files, write a file only after explicit confirmation flags, and run a small fixed set of read-only diagnostic commands. It cannot delete files or run arbitrary shell text.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      action: { type: 'string', enum: ['list_files','read_file','search_text','write_file','git_status','git_diff_stat','git_log','node_version','python_version','bun_version'], description: 'Local workspace operation' },
+      path: { type: 'string', description: 'Workspace-relative path' },
+      query: { type: 'string', description: 'Literal text to search for' },
+      content: { type: 'string', description: 'File content for write_file (max 1 MB)' },
+      confirmWrite: { type: 'boolean', description: 'Must be true to write a new file' },
+      confirmOverwrite: { type: 'boolean', description: 'Must be true to overwrite an existing file' },
+      limit: { type: 'number', description: 'Maximum returned entries or matches (max 200)' },
+    },
+    required: ['action'],
+  },
+};
+
+const IGNORED = new Set(['.git','node_modules','dist','.next','.turbo','coverage']);
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_WRITE_BYTES = 1024 * 1024;
+
+function workspaceRoot() {
+  return path.resolve(process.env.PROSCHOOL_WORKSPACE || process.cwd());
+}
+
+async function safePath(relativePath = '.') {
+  const root = workspaceRoot();
+  const resolved = path.resolve(root, relativePath);
+  if (resolved !== root && !resolved.startsWith(root + path.sep)) {
+    throw new Error('Path is outside the configured PROSCHOOL_WORKSPACE.');
+  }
+  const rel = path.relative(root, resolved);
+  let cursor = root;
+  for (const segment of rel.split(path.sep).filter(Boolean)) {
+    cursor = path.join(cursor, segment);
+    try {
+      const stat = await fs.lstat(cursor);
+      if (stat.isSymbolicLink()) throw new Error('Symbolic links are not allowed in workspace operations.');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') break;
+      throw error;
+    }
+  }
+  return resolved;
+}
+
+function runReadOnlyCommand(action: string) {
+  const commands: Record<string, [string, string[]]> = {
+    git_status: ['git', ['status', '--short']],
+    git_diff_stat: ['git', ['diff', '--stat']],
+    git_log: ['git', ['log', '-5', '--oneline']],
+    node_version: ['node', ['--version']],
+    python_version: [process.platform === 'win32' ? 'python.exe' : 'python3', ['--version']],
+    bun_version: ['bun', ['--version']],
+  };
+  const command = commands[action];
+  if (!command) throw new Error('Command is not in the read-only allowlist.');
+  try {
+    return execFileSync(command[0], command[1], {
+      cwd: workspaceRoot(),
+      encoding: 'utf8',
+      timeout: 10_000,
+      maxBuffer: 256 * 1024,
+      windowsHide: true,
+    }).trim();
+  } catch (error) {
+    const e = error as NodeJS.ErrnoException & { stderr?: Buffer | string };
+    if (e.code === 'ENOENT') throw new Error(`${command[0]} is not installed or is not on PATH.`);
+    throw new Error(String(e.stderr ?? e.message ?? 'Command failed').slice(0, 2000));
+  }
+}
+
+export async function executeLocalWorkspaceTool(args: Record<string, unknown>) {
+  const action = String(args.action ?? '');
+  const limit = Math.max(1, Math.min(200, Number(args.limit) || 50));
+  if (['git_status','git_diff_stat','git_log','node_version','python_version','bun_version'].includes(action)) {
+    return { action, output: runReadOnlyCommand(action) };
+  }
+  if (action === 'list_files') {
+    const directory = await safePath(String(args.path ?? '.'));
+    const entries = await fs.readdir(directory, { withFileTypes: true });
+    return {
+      path: path.relative(workspaceRoot(), directory) || '.',
+      entries: entries.filter((entry) => !IGNORED.has(entry.name) && !entry.isSymbolicLink()).slice(0, limit).map((entry) => ({ name: entry.name, type: entry.isDirectory() ? 'directory' : 'file' })),
+    };
+  }
+  if (action === 'read_file') {
+    const filePath = await safePath(String(args.path ?? ''));
+    const stat = await fs.stat(filePath);
+    if (!stat.isFile()) throw new Error('Requested path is not a file.');
+    if (stat.size > MAX_FILE_BYTES) throw new Error('File exceeds the 2 MB read limit.');
+    return { path: path.relative(workspaceRoot(), filePath), content: await fs.readFile(filePath, 'utf8') };
+  }
+  if (action === 'write_file') {
+    if (args.confirmWrite !== true) throw new Error('Set confirmWrite=true to create a file.');
+    const filePath = await safePath(String(args.path ?? ''));
+    const exists = await fs.stat(filePath).then(() => true).catch(() => false);
+    if (exists && args.confirmOverwrite !== true) throw new Error('File exists. Set confirmOverwrite=true to replace it.');
+    const content = String(args.content ?? '');
+    if (Buffer.byteLength(content, 'utf8') > MAX_WRITE_BYTES) throw new Error('File exceeds the 1 MB write limit.');
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    await fs.writeFile(filePath, content, { encoding: 'utf8', flag: exists ? 'w' : 'wx' });
+    return { path: path.relative(workspaceRoot(), filePath), bytesWritten: Buffer.byteLength(content, 'utf8') };
+  }
+  if (action === 'search_text') {
+    const query = String(args.query ?? '');
+    if (!query) throw new Error('A non-empty literal search query is required.');
+    const start = await safePath(String(args.path ?? '.'));
+    const matches: { path: string; line: number; excerpt: string }[] = [];
+    let visited = 0;
+    const walk = async (directory: string): Promise<void> => {
+      if (visited >= 2000 || matches.length >= limit) return;
+      const entries = await fs.readdir(directory, { withFileTypes: true });
+      for (const entry of entries) {
+        if (visited >= 2000 || matches.length >= limit) break;
+        if (IGNORED.has(entry.name) || entry.isSymbolicLink()) continue;
+        const full = path.join(directory, entry.name);
+        if (entry.isDirectory()) await walk(full);
+        else if (entry.isFile()) {
+          visited += 1;
+          const stat = await fs.stat(full);
+          if (stat.size > 512 * 1024) continue;
+          const content = await fs.readFile(full, 'utf8').catch(() => '');
+          content.split(/\r?\n/).forEach((line, index) => {
+            if (matches.length < limit && line.toLocaleLowerCase().includes(query.toLocaleLowerCase())) {
+              matches.push({ path: path.relative(workspaceRoot(), full), line: index + 1, excerpt: line.slice(0, 240) });
+            }
+          });
+        }
+      }
+    };
+    await walk(start);
+    return { query, filesVisited: visited, truncated: visited >= 2000, matches };
+  }
+  throw new Error('Unsupported local workspace action.');
+}
