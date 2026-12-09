@@ -10,12 +10,14 @@ import { HeaderNav } from './components/HeaderNav';
 import { InnovationLab, type LabTab } from './components/InnovationLab';
 import { LearningCenter } from './components/LearningCenter';
 import { MegaFooter } from './components/MegaFooter';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { P2PCollabStudio } from './components/P2PCollabStudio';
 import { PlaygroundStudio } from './components/PlaygroundStudio';
 import { SearchModal } from './components/SearchModal';
 import { TerminalDrawer } from './components/TerminalDrawer';
 import { ToolsHub } from './components/ToolsHub';
 import { UiCustomizerDrawer } from './components/UiCustomizerDrawer';
+import { WorkspaceCenter, type WorkspaceSubTab } from './components/WorkspaceCenter';
 import { ENGINEERING_BOOKS_CATALOG } from './data/booksCatalog';
 import { LANGUAGES_CATALOG } from './data/languagesCatalog';
 import { EMBED_VAULT_PACKAGES, SECURITY_MODULES } from './data/securityAndEmbeds';
@@ -42,6 +44,13 @@ import {
   togglePinnedMenuId,
   UI_PREFS_STORAGE_KEY,
 } from './utils/uiPreferences';
+import {
+  loadWorkspaceFromIndexedDb,
+  loadWorkspaceLocalSync,
+  saveWorkspaceToIndexedDb,
+  type UnifiedProject,
+  type UnifiedWorkspaceState,
+} from './utils/workspaceEngine';
 
 declare global {
   interface Window {
@@ -66,10 +75,15 @@ export default function App() {
   const [selectedArenaId, setSelectedArenaId] = useState<string | null>(null);
   const [vaultSubTab, setVaultSubTab] = useState<'vault' | 'site-embed' | 'aweui'>('vault');
   const [ecosystemSubTab, setEcosystemSubTab] = useState<EcosystemSubTab>('builder');
+  const [workspaceSubTab, setWorkspaceSubTab] = useState<WorkspaceSubTab>('dashboard');
   const [labInitialTab, setLabInitialTab] = useState<LabTab>('cloud');
 
   const [playgroundLangId, setPlaygroundLangId] = useState<string>('html');
   const [playgroundCode, setPlaygroundCode] = useState<string | undefined>(undefined);
+
+  const [workspaceState, setWorkspaceState] = useState<UnifiedWorkspaceState>(() =>
+    loadWorkspaceLocalSync()
+  );
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
@@ -146,6 +160,26 @@ export default function App() {
       // ignore storage failure
     }
   }, [locale]);
+
+  // Hydrate Unified Workspace asynchronously from IndexedDB and persist changes
+  useEffect(() => {
+    let active = true;
+    void loadWorkspaceFromIndexedDb().then((stored) => {
+      if (active && stored) {
+        setWorkspaceState(stored);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void saveWorkspaceToIndexedDb(workspaceState);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [workspaceState]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -224,6 +258,12 @@ export default function App() {
       setActiveSection('ecosystem');
     } else if (openParam === 'books') {
       setActiveSection('books');
+    } else if (openParam === 'workspace') {
+      setWorkspaceSubTab('dashboard');
+      setActiveSection('workspace');
+    } else if (openParam === 'health') {
+      setWorkspaceSubTab('health');
+      setActiveSection('workspace');
     } else if (openParam === 'cellkernel') {
       setLabInitialTab('cellkernel');
       setActiveSection('labs');
@@ -276,6 +316,20 @@ export default function App() {
     [allLanguages]
   );
 
+  const activeWorkspaceProfile = useMemo(
+    () =>
+      workspaceState.workspaces.find((w) => w.id === workspaceState.activeWorkspaceId) ??
+      workspaceState.workspaces[0],
+    [workspaceState.workspaces, workspaceState.activeWorkspaceId]
+  );
+
+  const activeUnifiedProject = useMemo(
+    () =>
+      workspaceState.projects.find((p) => p.id === activeWorkspaceProfile?.activeProjectId) ??
+      workspaceState.projects[0],
+    [workspaceState.projects, activeWorkspaceProfile?.activeProjectId]
+  );
+
   const navigateSection = (section: PlatformSection) => {
     setActiveSection(section);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -285,6 +339,72 @@ export default function App() {
     setPlaygroundLangId(langId);
     setPlaygroundCode(code);
     navigateSection('playground');
+  };
+
+  const handleOpenProjectInIde = (project: UnifiedProject, filePath?: string) => {
+    const targetFile =
+      (filePath ? project.files.find((f) => f.path === filePath) : null) ?? project.files[0];
+    setWorkspaceState((prev) => ({
+      ...prev,
+      workspaces: prev.workspaces.map((w) =>
+        w.id === prev.activeWorkspaceId ? { ...w, activeProjectId: project.id } : w
+      ),
+      recentFiles: targetFile
+        ? [
+            {
+              projectId: project.id,
+              projectName: project.name,
+              path: targetFile.path,
+              openedAt: Date.now(),
+            },
+            ...prev.recentFiles.filter(
+              (rf) => !(rf.projectId === project.id && rf.path === targetFile.path)
+            ),
+          ].slice(0, 12)
+        : prev.recentFiles,
+    }));
+    setPlaygroundLangId(project.langId || 'html');
+    if (targetFile) setPlaygroundCode(targetFile.content);
+    navigateSection('playground');
+  };
+
+  const handleApplyProjectFilePatch = (projectId: string, filePath: string, nextContent: string) => {
+    const now = Date.now();
+    setWorkspaceState((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) => {
+        if (p.id !== projectId) return p;
+        const exists = p.files.some((f) => f.path === filePath);
+        return {
+          ...p,
+          updatedAt: now,
+          files: exists
+            ? p.files.map((f) =>
+                f.path === filePath ? { ...f, content: nextContent, updatedAt: now } : f
+              )
+            : [...p.files, { path: filePath, content: nextContent, updatedAt: now }],
+        };
+      }),
+    }));
+  };
+
+  const handleSyncUnifiedProjectFiles = (
+    projectId: string,
+    files: { path: string; content: string }[]
+  ) => {
+    const now = Date.now();
+    setWorkspaceState((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) =>
+        p.id === projectId
+          ? {
+              ...p,
+              updatedAt: now,
+              files: files.map((f) => ({ ...f, updatedAt: now })),
+            }
+          : p
+      ),
+    }));
   };
 
   const handleSelectSearchHit = (hit: SearchHit) => {
@@ -341,6 +461,8 @@ export default function App() {
         }
         if (action.subTab && action.section === 'ecosystem') {
           setEcosystemSubTab(action.subTab as EcosystemSubTab);
+        } else if (action.subTab && action.section === 'workspace') {
+          setWorkspaceSubTab(action.subTab as WorkspaceSubTab);
         } else if (action.subTab === 'cellkernel' && action.section === 'labs') {
           setLabInitialTab('cellkernel');
         }
@@ -438,7 +560,20 @@ export default function App() {
         onToggleHighContrast={() => setHighContrast((h) => !h)}
       />
 
+      <OfflineIndicator locale={locale} />
+
       <main className="flex-1">
+        {activeSection === 'workspace' && (
+          <WorkspaceCenter
+            locale={locale}
+            workspaceState={workspaceState}
+            onChangeWorkspaceState={setWorkspaceState}
+            onOpenProjectInIde={handleOpenProjectInIde}
+            onNavigateSection={navigateSection}
+            initialSubTab={workspaceSubTab}
+          />
+        )}
+
         {activeSection === 'learn' && (
           <LearningCenter
             languages={allLanguages}
@@ -466,6 +601,8 @@ export default function App() {
           <AiStudio
             locale={locale}
             onOpenInPlayground={handleOpenInPlayground}
+            activeProject={activeUnifiedProject}
+            onApplyProjectFilePatch={handleApplyProjectFilePatch}
           />
         )}
 
@@ -482,6 +619,17 @@ export default function App() {
             languages={allLanguages}
             initialLanguageId={playgroundLangId}
             initialCode={playgroundCode}
+            unifiedProjects={workspaceState.projects}
+            activeUnifiedProjectId={activeUnifiedProject?.id}
+            onSelectUnifiedProject={(projectId) =>
+              setWorkspaceState((prev) => ({
+                ...prev,
+                workspaces: prev.workspaces.map((w) =>
+                  w.id === prev.activeWorkspaceId ? { ...w, activeProjectId: projectId } : w
+                ),
+              }))
+            }
+            onSyncUnifiedProjectFiles={handleSyncUnifiedProjectFiles}
           />
         )}
 

@@ -21,6 +21,7 @@ export const UI_TRANSLATIONS: Record<
 > = {
   en: {
     nav: {
+      workspace: 'Workspace',
       learn: 'Academy',
       books: 'Books',
       ai: 'AI Lab',
@@ -51,6 +52,7 @@ export const UI_TRANSLATIONS: Record<
   },
   hy: {
     nav: {
+      workspace: 'Աշխատատեղ',
       learn: 'Ուսուցում',
       books: 'Գրքեր',
       ai: 'ԱԲ Լաբ',

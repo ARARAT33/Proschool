@@ -1,4 +1,5 @@
 export type PlatformSection =
+  | 'workspace'
   | 'learn'
   | 'books'
   | 'ai'

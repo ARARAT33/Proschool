@@ -48,7 +48,10 @@ import {
   runIdeStaticDiagnostics,
   searchAcrossWorkspaceFiles,
 } from '../utils/ideEngine';
+import { inspectBinaryHexPreview } from '../utils/healthAndRegistryEngine';
 import { computeLineDiff, formatSqlQuery, formatXmlDocument } from '../utils/toolEngine';
+import { runJavaScriptInBrowserWorker } from '../utils/workerRunner';
+import { buildZipArchive, parseZipArchive, type UnifiedProject } from '../utils/workspaceEngine';
 
 interface WorkspaceExtraFile {
   id: string;
@@ -60,6 +63,10 @@ interface PlaygroundStudioProps {
   languages: ProgrammingLanguage[];
   initialLanguageId?: string;
   initialCode?: string;
+  unifiedProjects?: UnifiedProject[];
+  activeUnifiedProjectId?: string;
+  onSelectUnifiedProject?: (projectId: string) => void;
+  onSyncUnifiedProjectFiles?: (projectId: string, files: { path: string; content: string }[]) => void;
 }
 
 interface ProTemplate {
@@ -181,6 +188,10 @@ export function PlaygroundStudio({
   languages,
   initialLanguageId = 'html',
   initialCode,
+  unifiedProjects,
+  activeUnifiedProjectId,
+  onSelectUnifiedProject,
+  onSyncUnifiedProjectFiles,
 }: PlaygroundStudioProps) {
   const [selectedLangId, setSelectedLangId] = useState(initialLanguageId);
   const [langFilter, setLangFilter] = useState('');
@@ -197,6 +208,7 @@ export function PlaygroundStudio({
   const [previewNonce, setPreviewNonce] = useState(0);
   const [webConsoleLogs, setWebConsoleLogs] = useState<{ level: string; text: string }[]>([]);
   const [runResult, setRunResult] = useState<CodeRunResult | null>(null);
+  const [workerRunning, setWorkerRunning] = useState(false);
   const [activeTraceIdx, setActiveTraceIdx] = useState(0);
   const [copied, setCopied] = useState(false);
 
@@ -206,11 +218,12 @@ export function PlaygroundStudio({
   const [activeExtraFileId, setActiveExtraFileId] = useState<string | null>(null);
   const [newFileOpen, setNewFileOpen] = useState(false);
   const [newFileName, setNewFileName] = useState('');
-  const [editorMode, setEditorMode] = useState<'edit' | 'diff'>('edit');
+  const [editorMode, setEditorMode] = useState<'edit' | 'diff' | 'hex'>('edit');
   const [baselineText, setBaselineText] = useState(DEFAULT_HTML);
   const [syntaxNotice, setSyntaxNotice] = useState<{ ok: boolean; msg: string } | null>(null);
   const [jsonImportOpen, setJsonImportOpen] = useState(false);
   const [jsonImportInput, setJsonImportInput] = useState('');
+  const zipUploadRef = useRef<HTMLInputElement>(null);
 
   const [explorerOpen, setExplorerOpen] = useState(true);
   const [quickOpenBar, setQuickOpenBar] = useState(false);
@@ -386,6 +399,28 @@ export function PlaygroundStudio({
       localStorage.setItem('proschool_saved_snippets', JSON.stringify(next));
     } catch {
       // ignore
+    }
+  };
+
+  const handleRunInBrowserWorker = async () => {
+    const codeToRun = isWebMode ? jsCode : scriptCode;
+    setWorkerRunning(true);
+    const workerRes = await runJavaScriptInBrowserWorker(codeToRun, 2500);
+    setWorkerRunning(false);
+    if (isWebMode) {
+      setWebConsoleLogs((prev) => [
+        ...prev,
+        ...workerRes.stdout.map((text) => ({ level: 'log', text: `[Worker ${workerRes.durationMs}ms] ${text}` })),
+        ...workerRes.stderr.map((text) => ({ level: 'error', text: `[Worker] ${text}` })),
+      ]);
+    } else {
+      setRunResult({
+        success: workerRes.success,
+        stdout: [`[Isolated Browser Web Worker · ${workerRes.durationMs}ms · 2500ms timeout guard]`, ...workerRes.stdout],
+        stderr: workerRes.stderr,
+        durationMs: workerRes.durationMs,
+        steps: [],
+      });
     }
   };
 
@@ -786,6 +821,98 @@ export function PlaygroundStudio({
     }
   };
 
+  const handleExportIdeZip = () => {
+    const zipBytes = buildZipArchive(
+      workspaceNamedFiles.map((f) => ({ path: f.name, content: f.content }))
+    );
+    const ab = zipBytes.buffer.slice(zipBytes.byteOffset, zipBytes.byteOffset + zipBytes.byteLength) as ArrayBuffer;
+    const blob = new Blob([ab], { type: 'application/zip' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${projectTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'proschool-ide'}.zip`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setSaveToast('Exported .zip archive');
+    setTimeout(() => setSaveToast(null), 1800);
+  };
+
+  const handleImportIdeZip = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const parsedFiles = parseZipArchive(new Uint8Array(buf));
+      if (parsedFiles.length === 0) {
+        setSyntaxNotice({ ok: false, msg: 'ZIP archive contained no readable text files.' });
+        return;
+      }
+      const nextExtras: WorkspaceExtraFile[] = [];
+      for (const pf of parsedFiles) {
+        if (pf.path.endsWith('index.html')) setHtmlCode(pf.content);
+        else if (pf.path.endsWith('styles.css')) setCssCode(pf.content);
+        else if (pf.path.endsWith('app.js')) setJsCode(pf.content);
+        else {
+          nextExtras.push({
+            id: `zip-${pf.path}-${Date.now()}`,
+            name: pf.path,
+            content: pf.content,
+          });
+        }
+      }
+      if (nextExtras.length > 0) setExtraFiles(nextExtras);
+      setSyntaxNotice({ ok: true, msg: `Imported ${parsedFiles.length} file(s) from ${file.name}.` });
+    } catch {
+      setSyntaxNotice({ ok: false, msg: 'Could not read ZIP archive.' });
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleOpenLocalFolder = async () => {
+    const picker = (window as unknown as {
+      showDirectoryPicker?: () => Promise<FileSystemDirectoryHandle>;
+    }).showDirectoryPicker;
+    if (typeof picker !== 'function') {
+      setSyntaxNotice({
+        ok: false,
+        msg: 'File System Access API (showDirectoryPicker) is unsupported in this browser. Use Import ZIP instead.',
+      });
+      return;
+    }
+    try {
+      const dirHandle = await picker();
+      setProjectTitle(dirHandle.name || 'Local Folder');
+      const loaded: WorkspaceExtraFile[] = [];
+      const dirIter = dirHandle as unknown as AsyncIterable<[string, FileSystemHandle]>;
+      for await (const [name, handle] of dirIter) {
+        if (handle.kind === 'file' && loaded.length < 15) {
+          const fh = handle as FileSystemFileHandle;
+          const fileObj = await fh.getFile();
+          if (fileObj.size <= 200_000) {
+            loaded.push({
+              id: `fs-${name}-${Date.now()}`,
+              name,
+              content: await fileObj.text(),
+            });
+          }
+        }
+      }
+      if (loaded.length > 0) {
+        setExtraFiles(loaded);
+        setActiveExtraFileId(loaded[0].id);
+        setSyntaxNotice({
+          ok: true,
+          msg: `Loaded ${loaded.length} readable file(s) from local folder "${dirHandle.name}".`,
+        });
+      }
+    } catch {
+      setSyntaxNotice({ ok: false, msg: 'Local folder selection cancelled or denied.' });
+    }
+  };
+
   const handleDownloadFile = () => {
     const content = isWebMode ? buildWebPreviewDocument(htmlCode, cssCode, jsCode) : scriptCode;
     const ext = isWebMode ? 'html' : selectedLang.fileExtension;
@@ -892,10 +1019,22 @@ export function PlaygroundStudio({
           <button
             type="button"
             onClick={handleRunCode}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
           >
             <Play className="h-3.5 w-3.5" />
             <span>Run</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="ide-run-worker-btn"
+            disabled={workerRunning}
+            onClick={() => void handleRunInBrowserWorker()}
+            title="Execute JS inside isolated Browser Web Worker (2.5s loop guard)"
+            className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-100 disabled:opacity-50 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>{workerRunning ? 'Running...' : 'JS Worker'}</span>
           </button>
 
           <button
@@ -905,7 +1044,7 @@ export function PlaygroundStudio({
               setCopied(true);
               setTimeout(() => setCopied(false), 1500);
             }}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
             <span>{copied ? 'Copied' : 'Copy'}</span>
@@ -914,34 +1053,68 @@ export function PlaygroundStudio({
           <button
             type="button"
             onClick={handleDownloadFile}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Download</span>
+            <span>File</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportIdeZip}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <FileArchive className="h-3.5 w-3.5 text-emerald-600" />
+            <span>Export ZIP</span>
+          </button>
+
+          <input
+            ref={zipUploadRef}
+            type="file"
+            accept=".zip"
+            onChange={(e) => void handleImportIdeZip(e)}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => zipUploadRef.current?.click()}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            <span>Import ZIP</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleOpenLocalFolder()}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <FolderOpen className="h-3.5 w-3.5 text-amber-500" />
+            <span>Local Folder</span>
           </button>
 
           <button
             type="button"
             onClick={handleExportProjectJson}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <FileCode2 className="h-3.5 w-3.5" />
-            <span>Export JSON</span>
+            <span>JSON</span>
           </button>
 
           <button
             type="button"
             onClick={() => setJsonImportOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <Upload className="h-3.5 w-3.5" />
-            <span>Import</span>
+            <span>Import JSON</span>
           </button>
 
           <button
             type="button"
             onClick={handleBundleStandaloneApp}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
           >
             <FileArchive className="h-3.5 w-3.5" />
             <span>Bundle .html</span>
@@ -950,13 +1123,67 @@ export function PlaygroundStudio({
           <button
             type="button"
             onClick={() => setCommandPaletteOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-2.5 py-2 font-mono text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <Command className="h-3.5 w-3.5 text-emerald-600" />
-            <span>Cmd Palette</span>
+            <span>Palette</span>
           </button>
         </div>
       </div>
+
+      {/* Unified Workspace Project Sync Strip */}
+      {unifiedProjects && unifiedProjects.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-slate-700 dark:text-slate-300">
+              Synced Workspace Project:
+            </span>
+            <select
+              aria-label="Active Unified Workspace Project"
+              value={activeUnifiedProjectId ?? unifiedProjects[0].id}
+              onChange={(e) => {
+                const pid = e.target.value;
+                onSelectUnifiedProject?.(pid);
+                const found = unifiedProjects.find((p) => p.id === pid);
+                if (found) {
+                  setProjectTitle(found.name);
+                  setSelectedLangId(found.langId);
+                  const htmlF = found.files.find((f) => f.path.endsWith('.html'));
+                  const cssF = found.files.find((f) => f.path.endsWith('.css'));
+                  const jsF = found.files.find((f) => f.path.endsWith('.js'));
+                  if (htmlF) setHtmlCode(htmlF.content);
+                  if (cssF) setCssCode(cssF.content);
+                  if (jsF) setJsCode(jsF.content);
+                  if (!htmlF && found.files[0]) setScriptCode(found.files[0].content);
+                }
+              }}
+              className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+            >
+              {unifiedProjects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.files.length} files)
+                </option>
+              ))}
+            </select>
+          </div>
+          {onSyncUnifiedProjectFiles && activeUnifiedProjectId && (
+            <button
+              type="button"
+              onClick={() => {
+                onSyncUnifiedProjectFiles(
+                  activeUnifiedProjectId,
+                  workspaceNamedFiles.map((f) => ({ path: f.name, content: f.content }))
+                );
+                setSaveToast('Synced to IndexedDB Workspace');
+                setTimeout(() => setSaveToast(null), 1800);
+              }}
+              className="rounded-lg bg-slate-900 px-3 py-1 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-700"
+            >
+              Save Buffers to Workspace
+            </button>
+          )}
+        </div>
+      )}
 
       {commandPaletteOpen && (
         <div
@@ -1226,7 +1453,7 @@ export function PlaygroundStudio({
               </button>
               <button
                 type="button"
-                onClick={() => setEditorMode((m) => (m === 'edit' ? 'diff' : 'edit'))}
+                onClick={() => setEditorMode((m) => (m === 'diff' ? 'edit' : 'diff'))}
                 className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded px-2 py-1 text-[11px] ${
                   editorMode === 'diff'
                     ? 'bg-amber-600 text-white'
@@ -1235,6 +1462,17 @@ export function PlaygroundStudio({
               >
                 <GitCompare className="h-3 w-3" />
                 <span>Diff</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditorMode((m) => (m === 'hex' ? 'edit' : 'hex'))}
+                className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded px-2 py-1 text-[11px] ${
+                  editorMode === 'hex'
+                    ? 'bg-sky-600 text-white'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <span>Hex</span>
               </button>
               <button
                 type="button"
@@ -1496,7 +1734,14 @@ export function PlaygroundStudio({
               </aside>
             )}
 
-            {editorMode === 'diff' ? (
+            {editorMode === 'hex' ? (
+              <div className="flex-1 overflow-auto bg-slate-950 p-4 font-mono text-xs leading-6 text-sky-300">
+                <div className="mb-2 text-[11px] text-slate-400">
+                  Binary / UTF-8 Hex Inspector ({activeFilePathLabel})
+                </div>
+                <pre>{inspectBinaryHexPreview(currentEditableText, 256)}</pre>
+              </div>
+            ) : editorMode === 'diff' ? (
               <div className="flex-1 overflow-auto bg-slate-950 p-4 font-mono text-xs leading-6">
                 {diffRows.map((row, idx) => (
                   <div

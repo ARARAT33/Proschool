@@ -39,19 +39,19 @@ const POSIX_MACROS = [
   'ls -la',
   'git status',
   'git log',
+  'less README.md',
+  'man git',
   'python projects/algo/main.py',
-  'calc (2^10)+42',
   'npm test',
 ];
 
 const SITE_MACROS = [
+  'open workspace',
+  'open health',
   'mcp url',
   'mcp tools',
-  'open books',
-  'open cellkernel',
   'open mcp',
   'train xor 80',
-  'blueprint rust --open',
   'help',
 ];
 
@@ -65,6 +65,8 @@ const KNOWN_COMMANDS = [
   'touch',
   'write',
   'cat',
+  'less',
+  'man',
   'head',
   'tail',
   'wc',
@@ -175,6 +177,11 @@ export function TerminalDrawer({
   const [input, setInput] = useState('');
   const [historyIdx, setHistoryIdx] = useState(-1);
   const [localDock, setLocalDock] = useState<AweShellDockMode>(dockMode);
+  const [shellMode, setShellMode] = useState<'vfs' | 'local-ws'>('vfs');
+  const [wsEndpoint, setWsEndpoint] = useState('ws://127.0.0.1:7681');
+  const [wsConsent, setWsConsent] = useState(false);
+  const [wsStatus, setWsStatus] = useState<'disconnected' | 'connecting' | 'connected'>('disconnected');
+  const wsRef = useRef<WebSocket | null>(null);
 
   const activeDock = onChangeDockMode ? dockMode : localDock;
   const setDock = (next: AweShellDockMode) => {
@@ -185,6 +192,66 @@ export function TerminalDrawer({
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const lineCounter = useRef(2);
+
+  useEffect(() => {
+    return () => {
+      wsRef.current?.close();
+    };
+  }, []);
+
+  const connectLocalWsBridge = () => {
+    if (!wsConsent) {
+      setLines((prev) => [
+        ...prev,
+        {
+          id: lineCounter.current++,
+          kind: 'stderr',
+          text: 'Permission required: check the localhost bridge consent box before opening a WebSocket shell.',
+        },
+      ]);
+      return;
+    }
+    try {
+      wsRef.current?.close();
+      setWsStatus('connecting');
+      const socket = new WebSocket(wsEndpoint);
+      wsRef.current = socket;
+      socket.onopen = () => {
+        setWsStatus('connected');
+        setLines((prev) => [
+          ...prev,
+          {
+            id: lineCounter.current++,
+            kind: 'info',
+            text: `Connected to Localhost Terminal Bridge (${wsEndpoint}). Commands sent here run on your local daemon.`,
+          },
+        ]);
+      };
+      socket.onmessage = (ev) => {
+        const msg = typeof ev.data === 'string' ? ev.data : '[binary data]';
+        setLines((prev) => [
+          ...prev,
+          { id: lineCounter.current++, kind: 'stdout', text: msg },
+        ]);
+      };
+      socket.onerror = () => {
+        setWsStatus('disconnected');
+        setLines((prev) => [
+          ...prev,
+          {
+            id: lineCounter.current++,
+            kind: 'stderr',
+            text: `Could not reach ${wsEndpoint}. Ensure your local WebSocket PTY daemon is running on your computer.`,
+          },
+        ]);
+      };
+      socket.onclose = () => {
+        setWsStatus('disconnected');
+      };
+    } catch {
+      setWsStatus('disconnected');
+    }
+  };
 
   useEffect(() => {
     try {
@@ -210,6 +277,27 @@ export function TerminalDrawer({
   const runCommand = (rawCommand: string) => {
     const trimmed = rawCommand.trim();
     if (!trimmed) return;
+
+    if (shellMode === 'local-ws') {
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        setLines((prev) => [
+          ...prev,
+          { id: lineCounter.current++, kind: 'prompt', text: `local-ws$ ${trimmed}` },
+        ]);
+        wsRef.current.send(trimmed + '\n');
+        setInput('');
+      } else {
+        setLines((prev) => [
+          ...prev,
+          {
+            id: lineCounter.current++,
+            kind: 'stderr',
+            text: 'Localhost WS bridge is not connected. Connect above or switch back to Browser VFS Simulator.',
+          },
+        ]);
+      }
+      return;
+    }
 
     const promptHeader = `engineer@aweshell:${formatCwdPrompt(shellState.cwd)}$ ${trimmed}`;
     const result = executeShellCommand(shellState, trimmed);
@@ -333,14 +421,30 @@ export function TerminalDrawer({
     >
       {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900 px-4 py-2">
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <TerminalIcon className="h-4 w-4 text-emerald-400" />
           <span className="font-mono text-xs font-semibold text-white">
-            AweShell v4.2 · POSIX + Git + MCP CLI
+            AweShell v4.3 · {shellMode === 'vfs' ? 'Browser VFS Simulator' : 'External Localhost WS Bridge'}
           </span>
           <span className="font-mono text-[11px] tabular-nums text-slate-400">
             {formatCwdPrompt(shellState.cwd)} · {shellState.commandsRun} cmds
           </span>
+          <div className="inline-flex overflow-hidden rounded border border-slate-700 font-mono text-[10px]">
+            <button
+              type="button"
+              onClick={() => setShellMode('vfs')}
+              className={`px-2 py-0.5 ${shellMode === 'vfs' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'}`}
+            >
+              VFS Sim (Tier 4)
+            </button>
+            <button
+              type="button"
+              onClick={() => setShellMode('local-ws')}
+              className={`px-2 py-0.5 ${shellMode === 'local-ws' ? 'bg-amber-600 text-white' : 'text-slate-300 hover:bg-slate-800'}`}
+            >
+              Localhost WS (Tier 3)
+            </button>
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -394,6 +498,35 @@ export function TerminalDrawer({
           </button>
         </div>
       </div>
+
+      {shellMode === 'local-ws' && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-amber-800/60 bg-amber-950/30 px-4 py-2 text-[11px] text-amber-200">
+          <span>Real OS Bridge ({wsStatus}):</span>
+          <input
+            type="text"
+            aria-label="Localhost WebSocket Bridge URL"
+            value={wsEndpoint}
+            onChange={(e) => setWsEndpoint(e.target.value)}
+            className="w-48 rounded border border-amber-700 bg-slate-950 px-2 py-0.5 font-mono text-xs text-white"
+          />
+          <label className="inline-flex cursor-pointer items-center gap-1">
+            <input
+              type="checkbox"
+              checked={wsConsent}
+              onChange={(e) => setWsConsent(e.target.checked)}
+              className="accent-amber-500"
+            />
+            <span>Authorize external local daemon</span>
+          </label>
+          <button
+            type="button"
+            onClick={connectLocalWsBridge}
+            className="rounded bg-amber-600 px-2.5 py-0.5 font-semibold text-white hover:bg-amber-500"
+          >
+            {wsStatus === 'connected' ? 'Reconnect WS' : 'Connect Local WS'}
+          </button>
+        </div>
+      )}
 
       {/* Categorized Quick Macro Strips */}
       <div className="flex flex-col gap-1 border-b border-slate-800 bg-slate-950 px-4 py-1.5">

@@ -460,6 +460,10 @@ function generateUuidV4(): string {
 }
 
 const SECTION_ALIASES: Record<string, PlatformSection> = {
+  workspace: 'workspace',
+  dashboard: 'workspace',
+  health: 'workspace',
+  diagnostics: 'workspace',
   academy: 'learn',
   learn: 'learn',
   ai: 'ai',
@@ -578,16 +582,51 @@ function runSingleCommandStage(
   switch (cmd) {
     case 'help': {
       stdout = [
-        'AweShell v4.2 (POSIX VFS + Stateful Git + MCP Bridge) — Supported Commands:',
-        '  POSIX & Streams  : pwd, ls [-la], ll, tree [dir], cd <dir>, mkdir [-p], touch, write <f> <txt>, cat,',
-        '                     head, tail, wc, grep [-i], find, sort [-r], uniq, nl, diff <a> <b>, sed, awk, jq',
+        'AweShell v4.3 (POSIX VFS Simulator + Stateful Git + MCP CLI) — Supported Commands:',
+        '  POSIX & Streams  : pwd, ls [-la], ll, tree [dir], cd <dir>, mkdir [-p], touch, write <f> <txt>, cat, less,',
+        '                     head, tail, wc, grep [-i], find, sort [-r], uniq, nl, diff <a> <b>, sed, awk, jq, man <cmd>',
         '  Runners & Crypto : python <file>, node <file>, npm <build|test>, sql "<q>", base64 [-d], hex [-d],',
         '                     sha256, crc32, entropy <str>, jwt <tok>, subnet <cidr>, cron "<expr>", calc, uuid',
         '  Stateful Git     : git <init|status|add|commit -m "..."|log|branch [name]|checkout <ref>|diff>',
         '  AI MCP & Network : mcp <tools|url [origin]|config|openapi|call>, curl <url>, nslookup, traceroute',
-        '  PROSCHOOL Site   : open <academy|ai|books|arena|ide|tools|security|vault|labs|cellkernel|p2p|mcp|menu|ui>,',
+        '  PROSCHOOL Site   : open <workspace|health|academy|ai|books|arena|ide|tools|security|vault|labs|p2p|mcp|menu|ui>,',
         '                     theme <dark|light>, contrast <on|off>, accent <preset>, lang <en|hy>, train, blueprint',
       ];
+      break;
+    }
+
+    case 'man': {
+      const topic = (args[0] ?? 'aweshell').toLowerCase();
+      const entries: Record<string, string[]> = {
+        aweshell: ['AWESHELL(1) — Browser POSIX Virtual Filesystem Simulator. Connect Localhost WebSocket bridge in the terminal header for a real OS shell.'],
+        git: ['GIT(1) — Stateful VFS version control. Supports: git init, status, add, commit -m "...", log, branch, checkout, diff.'],
+        mcp: ['MCP(1) — Model Context Protocol CLI. Try: mcp tools | mcp url | mcp config claude | mcp openapi.'],
+        less: ['LESS(1) — Displays paginated line-numbered file contents from the VFS. Usage: less <filepath>.'],
+        open: ['OPEN(1) — Switches active PROSCHOOL module. Example: open workspace | open health | open ide | open mcp.'],
+      };
+      stdout = entries[topic] ?? [
+        `MAN(1) — Built-in manual entry for "${topic}". Execute '${topic}' inside AweShell or type 'help' for flags.`,
+      ];
+      break;
+    }
+
+    case 'less': {
+      const target = args[0];
+      if (!target) {
+        stderr.push('less: missing file operand (usage: less README.md)');
+        break;
+      }
+      const node = getNodeAt(nextState.root, resolvePathSegments(nextState.cwd, target));
+      if (!node || node.type !== 'file') {
+        stderr.push(`less: ${target}: No such file`);
+      } else {
+        const fileLines = (node.content ?? '').split('\n');
+        stdout = [
+          `--- ${target} (${fileLines.length} lines) ---`,
+          ...fileLines.map((l, idx) => `${String(idx + 1).padStart(3, ' ')} | ${l}`),
+          '--- (END) ---',
+        ];
+      }
       break;
     }
 
@@ -1720,10 +1759,20 @@ function runSingleCommandStage(
         stdout = ['Opening CellKernel OS Microkernel & Capability IPC Lab...'];
         break;
       }
+      if (rawTarget === 'workspace' || rawTarget === 'dashboard' || rawTarget === 'health' || rawTarget === 'diagnostics') {
+        navigateSection = 'workspace';
+        siteActions.push({
+          type: 'navigate',
+          section: 'workspace',
+          subTab: rawTarget === 'health' || rawTarget === 'diagnostics' ? 'health' : 'dashboard',
+        });
+        stdout = [`Opening Unified Workspace (${rawTarget === 'health' || rawTarget === 'diagnostics' ? 'Health & Capabilities' : 'Dashboard'})...`];
+        break;
+      }
       const mapped = SECTION_ALIASES[rawTarget];
       if (!mapped) {
         stderr.push(
-          `open: unknown target '${rawTarget}'. Try: academy, ai, books, arena, ide, tools, security, vault, labs, cellkernel, p2p, ecosystem, mcp, menu, ui`
+          `open: unknown target '${rawTarget}'. Try: workspace, health, academy, ai, books, arena, ide, tools, security, vault, labs, cellkernel, p2p, ecosystem, mcp, menu, ui`
         );
       } else {
         navigateSection = mapped;

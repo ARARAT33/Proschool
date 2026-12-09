@@ -42,7 +42,7 @@ export interface McpPromptDefinition {
 
 export interface McpJsonRpcRequest {
   jsonrpc: '2.0';
-  id: string | number | null;
+  id?: string | number | null;
   method: string;
   params?: Record<string, unknown>;
 }
@@ -58,7 +58,29 @@ export interface McpJsonRpcResponse {
   };
 }
 
-export const MCP_PROTOCOL_VERSION = '2024-11-05';
+export const MCP_PROTOCOL_VERSION = '2025-03-26';
+export const SUPPORTED_MCP_VERSIONS = [
+  '2025-06-18',
+  '2025-03-26',
+  '2024-11-05',
+  '2024-10-07',
+] as const;
+
+export function negotiateMcpProtocolVersion(requested?: unknown): string {
+  if (typeof requested === 'string' && (SUPPORTED_MCP_VERSIONS as readonly string[]).includes(requested)) {
+    return requested;
+  }
+  return MCP_PROTOCOL_VERSION;
+}
+
+export function isMcpNotification(request: unknown): boolean {
+  if (!request || typeof request !== 'object') return false;
+  const req = request as { id?: unknown; method?: unknown };
+  if (typeof req.method === 'string' && (req.method.startsWith('notifications/') || req.method === 'initialized')) {
+    return true;
+  }
+  return !('id' in req) || req.id === undefined;
+}
 
 export const PROSCHOOL_MCP_TOOLS: McpToolDefinition[] = [
   {
@@ -244,7 +266,7 @@ export const PROSCHOOL_MCP_PROMPTS: McpPromptDefinition[] = [
 ];
 
 export async function handleMcpJsonRpc(request: McpJsonRpcRequest): Promise<McpJsonRpcResponse> {
-  const id = request.id ?? null;
+  const id = request?.id ?? null;
   if (!request || request.jsonrpc !== '2.0' || typeof request.method !== 'string') {
     return {
       jsonrpc: '2.0',
@@ -253,30 +275,42 @@ export async function handleMcpJsonRpc(request: McpJsonRpcRequest): Promise<McpJ
     };
   }
 
+  if (request.method.startsWith('notifications/') || request.method === 'initialized') {
+    return { jsonrpc: '2.0', id, result: {} };
+  }
+
   const params = (request.params ?? {}) as Record<string, unknown>;
 
   switch (request.method) {
     case 'initialize': {
+      const negotiatedVersion = negotiateMcpProtocolVersion(params.protocolVersion);
       return {
         jsonrpc: '2.0',
         id,
         result: {
-          protocolVersion: MCP_PROTOCOL_VERSION,
+          protocolVersion: negotiatedVersion,
           capabilities: {
             tools: { listChanged: false },
             resources: { subscribe: false, listChanged: false },
             prompts: { listChanged: false },
+            logging: {},
           },
           serverInfo: {
-            name: 'proschool-static-mcp',
-            version: '1.0.0',
+            name: 'proschool-mcp',
+            version: '2.1.0',
           },
+          instructions:
+            'PROSCHOOL MCP Server. Use proschool_search_catalog, proschool_get_curriculum, proschool_get_book, proschool_execute_code, proschool_ide_diagnostics, proschool_generate_blueprint, proschool_developer_tools, proschool_ai_train_mlp, and proschool_verify_credential.',
         },
       };
     }
 
     case 'ping': {
-      return { jsonrpc: '2.0', id, result: { ok: true, mode: 'zero-server-static' } };
+      return { jsonrpc: '2.0', id, result: { ok: true, mode: 'proschool-mcp-live' } };
+    }
+
+    case 'logging/setLevel': {
+      return { jsonrpc: '2.0', id, result: {} };
     }
 
     case 'tools/list': {
@@ -292,6 +326,14 @@ export async function handleMcpJsonRpc(request: McpJsonRpcRequest): Promise<McpJ
         jsonrpc: '2.0',
         id,
         result: { resources: PROSCHOOL_MCP_RESOURCES },
+      };
+    }
+
+    case 'resources/templates/list': {
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: { resourceTemplates: [] },
       };
     }
 
@@ -454,6 +496,24 @@ export async function handleMcpJsonRpc(request: McpJsonRpcRequest): Promise<McpJ
                 content: {
                   type: 'text',
                   text: `Run proschool_ide_diagnostics on the provided snippet and explain remediation steps:\n\n${args.code || ''}`,
+                },
+              },
+            ],
+          },
+        };
+      }
+      if (name === 'study_engineering_book') {
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            description: `Study engineering monograph ${args.bookId || 'cellkernel-os'}`,
+            messages: [
+              {
+                role: 'user',
+                content: {
+                  type: 'text',
+                  text: `Use proschool_get_book for bookId="${args.bookId || 'cellkernel-os'}" and walk through the chapters, system invariants, and runnable examples.`,
                 },
               },
             ],
@@ -919,10 +979,17 @@ export function generateRemoteUrlMcpConfig(
   );
 }
 
-export function generateCloudflareWorkerMcpScript(appUrl = 'https://proschool.app'): string {
+export function generateLocalHttpMcpServerScript(appUrl = 'https://proschool.app'): string {
   const toolsJson = JSON.stringify(PROSCHOOL_MCP_TOOLS, null, 2);
-  return `// PROSCHOOL Zero-Cost Cloudflare Worker Static MCP URL Endpoint
-// Deploy in 10s ($0 Free Tier -> 100k req/day) -> Connect ANY AI chatbot via HTTPS MCP URL!
+  return `#!/usr/bin/env node
+/**
+ * PROSCHOOL Localhost HTTP + SSE MCP Bridge (Zero-Cloud-Cost, Worker-Free)
+ * Run locally with Node.js >= 18 or Bun: \`node proschool-local-http-mcp.mjs\`
+ * Exposes http://127.0.0.1:8787/mcp and /mcp/sse with CORS enabled.
+ */
+import http from 'node:http';
+
+const PORT = Number(process.env.PROSCHOOL_MCP_PORT || 8787);
 const TOOLS = ${toolsJson};
 
 const CORS = {
@@ -932,39 +999,64 @@ const CORS = {
   'Content-Type': 'application/json; charset=utf-8',
 };
 
-export default {
-  async fetch(request) {
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-    const url = new URL(request.url);
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, CORS);
+    res.end();
+    return;
+  }
+  const url = new URL(req.url || '/', \`http://127.0.0.1:\${PORT}\`);
 
-    if (url.pathname.endsWith('/sse')) {
-      const msg = \`event: endpoint\\ndata: \${url.origin}/mcp\\n\\n\`;
-      return new Response(msg, { headers: { 'Content-Type': 'text/event-stream', 'Access-Control-Allow-Origin': '*' } });
-    }
+  if (url.pathname.endsWith('/sse')) {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Access-Control-Allow-Origin': '*' });
+    res.write(\`event: endpoint\\ndata: http://127.0.0.1:\${PORT}/mcp\\n\\n\`);
+    res.end();
+    return;
+  }
 
-    if (request.method === 'GET') {
-      return new Response(JSON.stringify({ name: 'proschool-static-mcp', url: \`\${url.origin}/mcp\`, tools: TOOLS }, null, 2), { headers: CORS });
-    }
+  if (req.method === 'GET') {
+    res.writeHead(200, CORS);
+    res.end(JSON.stringify({ name: 'proschool-local-http-mcp', url: \`http://127.0.0.1:\${PORT}/mcp\`, origin: '${appUrl}', tools: TOOLS }, null, 2));
+    return;
+  }
 
-    const req = await request.json();
-    const id = req.id ?? null;
-    if (req.method === 'initialize') {
-      return new Response(JSON.stringify({
-        jsonrpc: '2.0', id,
-        result: { protocolVersion: '${MCP_PROTOCOL_VERSION}', capabilities: { tools: {} }, serverInfo: { name: 'proschool-edge-mcp', version: '2.0.0' } }
-      }), { headers: CORS });
-    }
-    if (req.method === 'tools/list') {
-      return new Response(JSON.stringify({ jsonrpc: '2.0', id, result: { tools: TOOLS } }), { headers: CORS });
-    }
-    if (req.method === 'tools/call') {
-      return new Response(JSON.stringify({
-        jsonrpc: '2.0', id,
-        result: { content: [{ type: 'text', text: JSON.stringify({ tool: req.params?.name, args: req.params?.arguments, origin: '${appUrl}' }, null, 2) }] }
-      }), { headers: CORS });
-    }
-    return new Response(JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not found' } }), { headers: CORS });
-  },
-};`;
+  let raw = '';
+  for await (const chunk of req) raw += chunk;
+  let rpc = {};
+  try { rpc = JSON.parse(raw || '{}'); } catch {
+    res.writeHead(400, CORS);
+    res.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }));
+    return;
+  }
+  const id = rpc.id ?? null;
+  if (rpc.method === 'initialize') {
+    res.writeHead(200, CORS);
+    res.end(JSON.stringify({
+      jsonrpc: '2.0', id,
+      result: { protocolVersion: '${MCP_PROTOCOL_VERSION}', capabilities: { tools: {} }, serverInfo: { name: 'proschool-local-http-mcp', version: '2.1.0' } }
+    }));
+    return;
+  }
+  if (rpc.method === 'tools/list') {
+    res.writeHead(200, CORS);
+    res.end(JSON.stringify({ jsonrpc: '2.0', id, result: { tools: TOOLS } }));
+    return;
+  }
+  if (rpc.method === 'tools/call') {
+    res.writeHead(200, CORS);
+    res.end(JSON.stringify({
+      jsonrpc: '2.0', id,
+      result: { content: [{ type: 'text', text: JSON.stringify({ tool: rpc.params?.name, args: rpc.params?.arguments, origin: '${appUrl}', transport: 'localhost-http' }, null, 2) }] }
+    }));
+    return;
+  }
+  res.writeHead(200, CORS);
+  res.end(JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not found' } }));
+});
+
+server.listen(PORT, '127.0.0.1', () => {
+  console.log(\`PROSCHOOL Local HTTP MCP Server listening on http://127.0.0.1:\${PORT}/mcp\`);
+});`;
 }
+
 

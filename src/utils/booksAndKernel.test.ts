@@ -17,7 +17,7 @@ import {
 } from './cellKernelEngine';
 import {
   buildStaticMcpEndpoints,
-  generateCloudflareWorkerMcpScript,
+  generateLocalHttpMcpServerScript,
   generateRemoteUrlMcpConfig,
   handleMcpJsonRpc,
   PROSCHOOL_MCP_TOOLS,
@@ -88,9 +88,10 @@ test('Static MCP URL endpoints, remote configs, Worker script, and proschool_get
   const vscodeCfg = JSON.parse(generateRemoteUrlMcpConfig('vscode', endpoints.mcpHttpUrl));
   assert.equal(vscodeCfg.servers.proschool.type, 'http');
 
-  const workerJs = generateCloudflareWorkerMcpScript('https://proschool.example');
-  assert.match(workerJs, /Access-Control-Allow-Origin/);
-  assert.match(workerJs, /proschool_get_book/);
+  const localBridgeJs = generateLocalHttpMcpServerScript('https://proschool.example');
+  assert.match(localBridgeJs, /Access-Control-Allow-Origin/);
+  assert.match(localBridgeJs, /proschool_get_book/);
+  assert.ok(!/cloudflare/i.test(localBridgeJs));
 
   const res = await handleMcpJsonRpc({
     jsonrpc: '2.0',

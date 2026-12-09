@@ -1,7 +1,6 @@
 import {
   Bot,
   Check,
-  Cloud,
   Code2,
   Copy,
   Download,
@@ -9,6 +8,7 @@ import {
   Globe,
   Link2,
   Play,
+  Server,
   Terminal,
   Wrench,
 } from 'lucide-react';
@@ -17,7 +17,7 @@ import type { PlatformLocale } from '../types/proschool';
 import {
   buildStaticMcpEndpoints,
   generateChatbotClientConfig,
-  generateCloudflareWorkerMcpScript,
+  generateLocalHttpMcpServerScript,
   generateOpenApiActionSchema,
   generateRemoteUrlMcpConfig,
   generateStandaloneMcpServerScript,
@@ -34,7 +34,7 @@ interface McpStudioProps {
 }
 
 type ClientKind = 'claude' | 'cursor' | 'vscode' | 'windsurf' | 'gemini';
-type ConfigViewMode = 'mcp-url' | 'mcp-json' | 'cf-worker' | 'openapi' | 'server-mjs' | 'prompt';
+type ConfigViewMode = 'mcp-url' | 'mcp-json' | 'local-http' | 'openapi' | 'server-mjs' | 'prompt';
 
 export function McpStudio({ locale = 'en' }: McpStudioProps) {
   const isHy = locale === 'hy';
@@ -70,8 +70,8 @@ export function McpStudio({ locale = 'en' }: McpStudioProps) {
       ? generateRemoteUrlMcpConfig(selectedClient, customMcpUrl)
       : configMode === 'mcp-json'
         ? generateChatbotClientConfig(selectedClient, scriptPath)
-        : configMode === 'cf-worker'
-          ? generateCloudflareWorkerMcpScript(appOrigin)
+        : configMode === 'local-http'
+          ? generateLocalHttpMcpServerScript(appOrigin)
           : configMode === 'openapi'
             ? generateOpenApiActionSchema(appOrigin)
             : configMode === 'server-mjs'
@@ -91,13 +91,13 @@ export function McpStudio({ locale = 'en' }: McpStudioProps) {
     URL.revokeObjectURL(url);
   };
 
-  const handleDownloadCfWorker = () => {
-    const script = generateCloudflareWorkerMcpScript(appOrigin);
+  const handleDownloadLocalHttpBridge = () => {
+    const script = generateLocalHttpMcpServerScript(appOrigin);
     const blob = new Blob([script], { type: 'text/javascript;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'proschool-edge-worker-mcp.js';
+    a.download = 'proschool-local-http-mcp.mjs';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -107,25 +107,62 @@ export function McpStudio({ locale = 'en' }: McpStudioProps) {
   const handleTestLiveMcpUrl = async () => {
     setTestingUrl(true);
     try {
-      const res = await fetch(customMcpUrl, {
+      const initRes = await fetch(customMcpUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/list', params: {} }),
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'initialize',
+          params: {
+            protocolVersion: MCP_PROTOCOL_VERSION,
+            capabilities: {},
+            clientInfo: { name: 'proschool-mcp-probe', version: '1.0.0' },
+          },
+        }),
       });
-      const data = await res.json();
+      const sessionId = initRes.headers.get('mcp-session-id') || '';
+      const initData = await initRes.json();
+
+      const notifRes = await fetch(customMcpUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}),
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          method: 'notifications/initialized',
+        }),
+      });
+
+      const toolsRes = await fetch(customMcpUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}),
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
+      });
+      const data = await toolsRes.json();
       const count = Array.isArray(data?.result?.tools) ? data.result.tools.length : PROSCHOOL_MCP_TOOLS.length;
+      const negotiated = initData?.result?.protocolVersion || MCP_PROTOCOL_VERSION;
       setUrlTestStatus({
-        ok: res.ok && data?.jsonrpc === '2.0',
-        label: `HTTP ${res.status} · Static Service Worker MCP Active`,
-        detail: `Verified ${count} tools live at ${customMcpUrl}`,
+        ok: initRes.ok && toolsRes.ok && data?.jsonrpc === '2.0',
+        label: `HTTP ${toolsRes.status} · Real MCP Endpoint Active (v${negotiated})`,
+        detail: `initialize=${initRes.status}, notify=${notifRes.status}, tools/list=${count} tools${sessionId ? ` · Session=${sessionId.slice(0, 8)}` : ''}`,
       });
-      setRpcResponse(JSON.stringify(data, null, 2));
+      setRpcResponse(JSON.stringify({ initialize: initData, toolsList: data }, null, 2));
     } catch {
       const localFallback = await handleMcpJsonRpc({ jsonrpc: '2.0', id: Date.now(), method: 'tools/list' });
       setUrlTestStatus({
         ok: true,
-        label: 'Browser Static Gateway Verified',
-        detail: `SW not attached yet on this host — direct in-memory MCP gateway responded with ${PROSCHOOL_MCP_TOOLS.length} tools.`,
+        label: 'Browser In-Memory MCP Gateway Verified',
+        detail: `Live HTTP endpoint unreachable in this context — in-memory MCP gateway responded with ${PROSCHOOL_MCP_TOOLS.length} tools.`,
       });
       setRpcResponse(JSON.stringify(localFallback, null, 2));
     } finally {
@@ -194,17 +231,17 @@ export function McpStudio({ locale = 'en' }: McpStudioProps) {
       <div className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
         <div className="max-w-3xl">
           <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-            Model Context Protocol (MCP v{MCP_PROTOCOL_VERSION}) · Zero-Server Static HTTP URL + Bridge
+            Model Context Protocol (MCP v{MCP_PROTOCOL_VERSION}) · Real Streamable HTTP &amp; SSE URL
           </div>
           <h2 className="mt-1 font-display text-2xl font-bold text-slate-900 dark:text-white">
             {isHy
-              ? 'PROSCHOOL Անմիջական MCP URL և ԱԲ Չաթբոթների Կամուրջ'
-              : 'PROSCHOOL Static MCP URL Server & Universal Chatbot Bridge'}
+              ? 'PROSCHOOL Իրական MCP URL Սերվեր և ԱԲ Չաթբոթների Կամուրջ'
+              : 'PROSCHOOL Live MCP URL Server & Universal Chatbot Bridge'}
           </h2>
           <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
             {isHy
-              ? 'Միացրեք ցանկացած ԱԲ չաթբոթ ուղղակի ստատիկ MCP URL-ի միջոցով (Service Worker HTTP /mcp, SSE, OpenAPI կամ 0-դոլար Edge Worker)՝ 1,020+ դասընթացների, ինժեներական գրքերի, կոդի կատարման և CellKernel սիմուլյացիայի հետ աշխատելու համար։'
-              : 'Connect any AI chatbot via live Static MCP URL (/mcp HTTP JSON-RPC 2.0 via Service Worker, /mcp/sse, /mcp/openapi.json, or 1-file static Edge Worker) with zero backend cost.'}
+              ? 'Միացրեք ցանկացած ԱԲ չաթբոթ կամ MCP կլիենտ ուղղակի URL-ով (/mcp Streamable HTTP JSON-RPC 2.0, /mcp/sse, /mcp/messages, OpenAPI 3.1 կամ տեղային stdio)` լրիվ initialize, notifications/initialized և tools/list հավաստագրմամբ։'
+              : 'Connect any AI client via URL only (/mcp Streamable HTTP JSON-RPC 2.0, /mcp/sse + /mcp/messages, OpenAPI 3.1, or local stdio script) with full initialize, notifications/initialized, and tools/list support.'}
           </p>
         </div>
 
@@ -220,11 +257,11 @@ export function McpStudio({ locale = 'en' }: McpStudioProps) {
           </button>
           <button
             type="button"
-            onClick={handleDownloadCfWorker}
+            onClick={handleDownloadLocalHttpBridge}
             className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
           >
-            <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Download Edge URL Worker (.js)</span>
+            <Server className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Local HTTP Bridge (.mjs)</span>
           </button>
         </div>
       </div>
@@ -235,12 +272,12 @@ export function McpStudio({ locale = 'en' }: McpStudioProps) {
           <div>
             <h3 className="inline-flex items-center gap-2 font-display text-sm font-bold text-slate-900 dark:text-white">
               <Link2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-              <span>{isHy ? 'Ուղիղ Ստատիկ MCP Սերվերի URL Հասցե' : 'Direct Static MCP Server URL (100% Serverless)'}</span>
+              <span>{isHy ? 'Ուղիղ Միացվող MCP Սերվերի URL Հասցե' : 'Live Connectable MCP Server URL'}</span>
             </h3>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               {isHy
-                ? 'Պատճենեք այս URL-ը Cursor, VS Code, Windsurf, ChatGPT Actions կամ mcp-remote մեջ անմիջապես միանալու համար։'
-                : 'Served via /mcp-sw.js Service Worker + static /mcp.json & /mcp/openapi.json manifests — paste directly into AI clients.'}
+                ? 'Պատճենեք այս URL-ը Cursor, Claude, VS Code, Windsurf կամ ցանկացած MCP կլիենտի մեջ — սերվերը վերադարձնում է վավեր initialize և tools/list պատասխաններ։'
+                : 'Served live over HTTP POST/GET/SSE at /mcp and /mcp/sse — paste the URL directly into Cursor, Claude, VS Code, or any MCP client.'}
             </p>
           </div>
 
@@ -346,7 +383,7 @@ export function McpStudio({ locale = 'en' }: McpStudioProps) {
               [
                 { id: 'mcp-url', label: 'MCP URL Config', Icon: Link2 },
                 { id: 'mcp-json', label: 'Local stdio Config', Icon: FileCode2 },
-                { id: 'cf-worker', label: 'Edge URL Worker', Icon: Cloud },
+                { id: 'local-http', label: 'Localhost HTTP Bridge', Icon: Server },
                 { id: 'openapi', label: 'ChatGPT OpenAPI 3.1', Icon: Globe },
                 { id: 'server-mjs', label: 'Node.js stdio', Icon: Terminal },
                 { id: 'prompt', label: 'Universal Prompt', Icon: Code2 },
@@ -371,7 +408,7 @@ export function McpStudio({ locale = 'en' }: McpStudioProps) {
           {configMode === 'mcp-url' && (
             <div>
               <label htmlFor="mcp-endpoint-url-input" className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                Target Static MCP Endpoint URL (Auto-detected or Edge Worker URL)
+                Target Static MCP Endpoint URL (Browser Service Worker or Localhost Bridge)
               </label>
               <input
                 id="mcp-endpoint-url-input"
@@ -405,8 +442,8 @@ export function McpStudio({ locale = 'en' }: McpStudioProps) {
                   ? `${selectedClient}.url.mcp.json`
                   : configMode === 'mcp-json'
                     ? `${selectedClient}.stdio.mcp.json`
-                    : configMode === 'cf-worker'
-                      ? 'proschool-edge-worker-mcp.js (Static URL Edge Proxy)'
+                    : configMode === 'local-http'
+                      ? 'proschool-local-http-mcp.mjs (Localhost Node HTTP Bridge)'
                       : configMode === 'openapi'
                         ? 'openapi-chatgpt-action.json'
                         : configMode === 'server-mjs'

@@ -1,11 +1,12 @@
-/* PROSCHOOL Zero-Server Static MCP Endpoint Service Worker (v2024-11-05)
- * Turns any static deployment (GitHub Pages, Cloudflare Pages, Netlify, Vite)
- * into a live HTTP /mcp JSON-RPC 2.0 + SSE + OpenAPI 3.1 MCP endpoint.
+/* PROSCHOOL Browser Service Worker MCP Fallback (v2025-03-26 / v2024-11-05)
+ * Used ONLY when deployed to static hosts without Express server.ts.
+ * Supports initialize negotiation, notifications/initialized (202), tools/list, and tools/call.
  */
-const MCP_VERSION = '2024-11-05';
+const MCP_VERSION = '2025-03-26';
+const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05', '2024-10-07'];
 const SERVER_INFO = {
-  name: 'proschool-static-mcp',
-  version: '2.0.0',
+  name: 'proschool-mcp',
+  version: '2.1.0',
   transport: 'static-service-worker-http',
 };
 
@@ -92,6 +93,7 @@ const STATIC_TOOLS = [
         dataset: { type: 'string', enum: ['xor', 'circle', 'spiral', 'linear'], description: 'Dataset name' },
         epochs: { type: 'number', description: 'Training epochs (10-300)' },
       },
+      required: ['dataset'],
     },
   },
   {
@@ -120,8 +122,9 @@ const STATIC_TOOLS = [
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, Mcp-Session-Id',
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Accept, Authorization, Mcp-Session-Id, Last-Event-Id',
+  'Access-Control-Expose-Headers': 'Mcp-Session-Id, Content-Type',
   'Content-Type': 'application/json; charset=utf-8',
 };
 
@@ -156,22 +159,31 @@ async function handleStaticFallbackRpc(req) {
   const id = req && req.id !== undefined ? req.id : null;
   const method = req && req.method;
 
+  if (method && (method.startsWith('notifications/') || method === 'initialized')) {
+    return null;
+  }
+
   if (method === 'initialize') {
+    const requested = req.params && req.params.protocolVersion;
+    const version = SUPPORTED_VERSIONS.includes(requested) ? requested : MCP_VERSION;
     return {
       jsonrpc: '2.0',
       id,
       result: {
-        protocolVersion: MCP_VERSION,
-        capabilities: { tools: { listChanged: false }, resources: {}, prompts: {} },
+        protocolVersion: version,
+        capabilities: { tools: { listChanged: false }, resources: { subscribe: false, listChanged: false }, prompts: { listChanged: false } },
         serverInfo: SERVER_INFO,
       },
     };
   }
-  if (method === 'ping') {
-    return { jsonrpc: '2.0', id, result: { ok: true, mode: 'static-service-worker' } };
+  if (method === 'ping' || method === 'logging/setLevel') {
+    return { jsonrpc: '2.0', id, result: {} };
   }
   if (method === 'tools/list') {
     return { jsonrpc: '2.0', id, result: { tools: STATIC_TOOLS } };
+  }
+  if (method === 'resources/templates/list') {
+    return { jsonrpc: '2.0', id, result: { resourceTemplates: [] } };
   }
   if (method === 'tools/call') {
     const name = req.params && req.params.name;
@@ -232,13 +244,8 @@ self.addEventListener('fetch', (event) => {
 
   if (pathname === '/mcp/sse') {
     const endpointEvent = `event: endpoint\ndata: ${self.location.origin}/mcp\n\n`;
-    const readyEvent = `event: message\ndata: ${JSON.stringify({
-      jsonrpc: '2.0',
-      method: 'notifications/initialized',
-      params: { serverInfo: SERVER_INFO, tools: STATIC_TOOLS.length },
-    })}\n\n`;
     event.respondWith(
-      new Response(endpointEvent + readyEvent, {
+      new Response(endpointEvent, {
         status: 200,
         headers: {
           'Access-Control-Allow-Origin': '*',
@@ -255,25 +262,42 @@ self.addEventListener('fetch', (event) => {
     const rpcReq = { jsonrpc: '2.0', id: 1, method: rpcMethod, params: {} };
     event.respondWith(
       (async () => {
-        const live = await forwardToLiveWindowClient(rpcReq);
-        const body = live || (await handleStaticFallbackRpc(rpcReq));
-        return new Response(JSON.stringify(body, null, 2), { status: 200, headers: CORS_HEADERS });
+        try {
+          return await fetch(event.request);
+        } catch {
+          const live = await forwardToLiveWindowClient(rpcReq);
+          const body = live || (await handleStaticFallbackRpc(rpcReq));
+          return new Response(JSON.stringify(body, null, 2), { status: 200, headers: CORS_HEADERS });
+        }
       })()
     );
     return;
   }
 
   if (event.request.method === 'POST') {
+    const cloned = event.request.clone();
     event.respondWith(
       (async () => {
+        try {
+          const networkRes = await fetch(event.request);
+          if (networkRes.ok || networkRes.status === 202) {
+            return networkRes;
+          }
+        } catch {
+          // Offline / static hosting fallback below
+        }
+
         let rpcReq;
         try {
-          rpcReq = await event.request.json();
+          rpcReq = await cloned.json();
         } catch {
           return new Response(
             JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }),
             { status: 400, headers: CORS_HEADERS }
           );
+        }
+        if (rpcReq && (!('id' in rpcReq) || (rpcReq.method && rpcReq.method.startsWith('notifications/')))) {
+          return new Response(null, { status: 202, headers: CORS_HEADERS });
         }
         const live = await forwardToLiveWindowClient(rpcReq);
         const body = live || (await handleStaticFallbackRpc(rpcReq));

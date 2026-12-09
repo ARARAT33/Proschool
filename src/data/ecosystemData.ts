@@ -514,7 +514,7 @@ const MENU_GROUPS: { group: string; section: EcosystemMenuItem['section']; subTa
     badge: 'MCP',
     items: [
       'Direct Static MCP /mcp & /mcp/sse URLs', 'MCP Discovery Manifest (/.well-known/mcp.json)',
-      'Cloudflare Edge Worker Static MCP URL', 'Cursor, VS Code & Gemini HTTP URL Config',
+      'Localhost Node.js HTTP MCP Bridge (.mjs)', 'Cursor, VS Code & Gemini HTTP URL Config',
       'ChatGPT Custom Action OpenAPI 3.1', 'Standalone Node.js stdio Server (.mjs)',
       'Live JSON-RPC 2.0 MCP Playground', 'Browser window.PROSCHOOL_MCP Bridge',
     ],

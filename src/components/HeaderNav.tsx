@@ -11,6 +11,7 @@ import {
 import { useState } from 'react';
 import type { PlatformLocale, PlatformSection } from '../types/proschool';
 import { UI_TRANSLATIONS } from '../utils/i18n';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderNavProps {
   activeSection: PlatformSection;
@@ -27,6 +28,7 @@ interface HeaderNavProps {
 }
 
 const SECTION_ORDER: PlatformSection[] = [
+  'workspace',
   'learn',
   'books',
   'ai',
@@ -63,7 +65,7 @@ export function HeaderNav({
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/95">
-      <div className="mx-auto flex h-14 max-w-[1360px] items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-5">
         {/* Zone 1: Brand Wordmark */}
         <a
           href="#top"
@@ -71,13 +73,13 @@ export function HeaderNav({
             e.preventDefault();
             handleNav('learn');
           }}
-          className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 dark:text-white"
+          className="font-display text-base xl:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 dark:text-white"
         >
           PROSCHOOL
         </a>
 
         {/* Zone 2: Single-line Navigation */}
-        <nav aria-label="Primary navigation" className="hidden items-center gap-2 xl:gap-3 lg:flex">
+        <nav aria-label="Primary navigation" className="hidden items-center gap-1.5 xl:gap-2.5 lg:flex">
           {SECTION_ORDER.map((id) => {
             const isActive = activeSection === id;
             return (
@@ -105,6 +107,8 @@ export function HeaderNav({
 
         {/* Zone 3: Mega Menu, AweShell, Customizer, Locale, Contrast & Global Search */}
         <div className="flex items-center gap-1.5 shrink-0">
+          <PWAInstallButton locale={locale} />
+
           <button
             type="button"
             onClick={onOpenMegaMenu}

@@ -1,11 +1,14 @@
 {
-  "name": "proschool-static-mcp",
-  "version": "2.0.0",
-  "protocolVersion": "2024-11-05",
-  "mode": "zero-server-static",
+  "name": "proschool-mcp",
+  "version": "2.1.0",
+  "protocolVersion": "2025-03-26",
+  "supportedVersions": ["2025-06-18", "2025-03-26", "2024-11-05"],
+  "mode": "streamable-http-and-sse",
   "endpoints": {
+    "streamableHttp": "/mcp",
     "mcpHttp": "/mcp",
     "mcpSse": "/mcp/sse",
+    "mcpMessages": "/mcp/messages",
     "mcpRpc": "/mcp/rpc",
     "openApiAction": "/mcp/openapi.json",
     "serviceWorker": "/mcp-sw.js",

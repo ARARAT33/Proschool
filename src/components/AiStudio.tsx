@@ -1,14 +1,18 @@
 import {
+  Bot,
   BookOpen,
   BrainCircuit,
   Code2,
   Cpu,
+  KeyRound,
   Network,
   Pause,
   Play,
   RotateCcw,
+  ShieldCheck,
   Sparkles,
   StepForward,
+  Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PlatformLocale } from '../types/proschool';
@@ -24,16 +28,37 @@ import {
   generateAiDataset,
   trainMlpBatch,
 } from '../utils/aiStudioEngine';
+import {
+  AI_ENGINEERING_MODES,
+  AI_SPECIALIST_ROLES,
+  type AiEngineeringMode,
+  buildProjectContextSnippet,
+  BYOK_PROVIDERS,
+  BYOK_STORAGE_KEY,
+  type ByokAssistantResponse,
+  type ByokConfigState,
+  type ByokProviderId,
+  invokeExternalByokProvider,
+  runLocalDeterministicEngineeringAssistant,
+} from '../utils/byokAiEngine';
 import { runMultiLanguageScript } from '../utils/codeRunner';
+import type { UnifiedProject } from '../utils/workspaceEngine';
 
 interface AiStudioProps {
   locale?: PlatformLocale;
   onOpenInPlayground: (code: string, languageId: string) => void;
+  activeProject?: UnifiedProject;
+  onApplyProjectFilePatch?: (projectId: string, filePath: string, nextContent: string) => void;
 }
 
-type AiStudioTab = 'playground' | 'attention' | 'curriculum';
+type AiStudioTab = 'playground' | 'attention' | 'curriculum' | 'byok';
 
-export function AiStudio({ locale = 'en', onOpenInPlayground }: AiStudioProps) {
+export function AiStudio({
+  locale = 'en',
+  onOpenInPlayground,
+  activeProject,
+  onApplyProjectFilePatch,
+}: AiStudioProps) {
   const isHy = locale === 'hy';
   const [activeTab, setActiveTab] = useState<AiStudioTab>('playground');
 
@@ -157,6 +182,122 @@ export function AiStudio({ locale = 'en', onOpenInPlayground }: AiStudioProps) {
     setModuleQuizChoice(null);
   }, [currentModule.id]);
 
+  // BYOK Engineering Copilot state
+  const [byokConfig, setByokConfig] = useState<ByokConfigState>(() => {
+    const defMeta = BYOK_PROVIDERS[0];
+    try {
+      const raw = localStorage.getItem(BYOK_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<ByokConfigState>;
+        return {
+          provider: parsed.provider ?? defMeta.id,
+          endpoint: parsed.endpoint ?? defMeta.defaultEndpoint,
+          model: parsed.model ?? defMeta.defaultModel,
+          apiKey: parsed.apiKey ?? '',
+          persistKeyInLocalStorage: parsed.persistKeyInLocalStorage ?? false,
+        };
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return {
+      provider: defMeta.id,
+      endpoint: defMeta.defaultEndpoint,
+      model: defMeta.defaultModel,
+      apiKey: '',
+      persistKeyInLocalStorage: false,
+    };
+  });
+  const [byokRoleId, setByokRoleId] = useState(AI_SPECIALIST_ROLES[0].id);
+  const [byokMode, setByokMode] = useState<AiEngineeringMode>('security-audit');
+  const [byokPrompt, setByokPrompt] = useState('Audit this file for security anti-patterns and propose minimal improvements.');
+  const [selectedContextFile, setSelectedContextFile] = useState(
+    activeProject?.files[0]?.path ?? 'src/app.js'
+  );
+  const [confirmExternalSend, setConfirmExternalSend] = useState(false);
+  const [byokRunning, setByokRunning] = useState(false);
+  const [byokResult, setByokResult] = useState<ByokAssistantResponse | null>(null);
+  const [patchAppliedMsg, setPatchAppliedMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (activeProject && !activeProject.files.some((f) => f.path === selectedContextFile)) {
+      setSelectedContextFile(activeProject.files[0]?.path ?? '');
+    }
+  }, [activeProject, selectedContextFile]);
+
+  const updateByokConfig = (updater: (prev: ByokConfigState) => ByokConfigState) => {
+    setByokConfig((prev) => {
+      const next = updater(prev);
+      try {
+        localStorage.setItem(
+          BYOK_STORAGE_KEY,
+          JSON.stringify({
+            ...next,
+            apiKey: next.persistKeyInLocalStorage ? next.apiKey : '',
+          })
+        );
+      } catch {
+        // ignore quota errors
+      }
+      return next;
+    });
+  };
+
+  const activeFileObj = useMemo(() => {
+    if (!activeProject) {
+      return {
+        path: 'src/sample.js',
+        content: `const el = document.getElementById('status');\nvar msg = 'Ready';\nel.innerHTML = msg;`,
+      };
+    }
+    return (
+      activeProject.files.find((f) => f.path === selectedContextFile) ??
+      activeProject.files[0] ?? { path: 'README.md', content: '' }
+    );
+  }, [activeProject, selectedContextFile]);
+
+  const handleRunByokAssistant = async (useExternal: boolean) => {
+    setPatchAppliedMsg(null);
+    if (!useExternal) {
+      const res = runLocalDeterministicEngineeringAssistant({
+        roleId: byokRoleId,
+        mode: byokMode,
+        prompt: byokPrompt,
+        filePath: activeFileObj.path,
+        fileContent: activeFileObj.content,
+      });
+      setByokResult(res);
+      return;
+    }
+
+    if (!confirmExternalSend) {
+      setByokResult({
+        source: 'local-offline-engine',
+        providerLabel: 'Confirmation Required',
+        analysisText: 'Please check the explicit data-transfer confirmation box before sending project snippets to an external AI provider.',
+        patch: null,
+        error: 'Explicit confirmation required before external network request.',
+      });
+      return;
+    }
+
+    setByokRunning(true);
+    const contextSnippet = activeProject
+      ? buildProjectContextSnippet(activeProject, activeFileObj.path)
+      : `File: ${activeFileObj.path}\n\`\`\`\n${activeFileObj.content}\n\`\`\``;
+    const res = await invokeExternalByokProvider({
+      config: byokConfig,
+      roleId: byokRoleId,
+      mode: byokMode,
+      prompt: byokPrompt,
+      projectContext: contextSnippet,
+      activeFilePath: activeFileObj.path,
+      activeFileContent: activeFileObj.content,
+    });
+    setByokRunning(false);
+    setByokResult(res);
+  };
+
   const latestLoss = network.lossHistory[network.lossHistory.length - 1] ?? 0.693;
 
   // Build Loss Curve polyline coordinates
@@ -194,6 +335,7 @@ export function AiStudio({ locale = 'en', onOpenInPlayground }: AiStudioProps) {
             { id: 'playground' as const, label: isHy ? 'Նեյրոնային Ցանց' : 'Neural Network Trainer', Icon: BrainCircuit },
             { id: 'attention' as const, label: isHy ? 'Transformer Attention' : 'Transformer & Vectors', Icon: Network },
             { id: 'curriculum' as const, label: isHy ? 'ԱԲ Կրթական Ուղի (0→Pro)' : 'AI Engineering Track (0→Pro)', Icon: BookOpen },
+            { id: 'byok' as const, label: isHy ? 'BYOK ԱԲ Կոպիլոտ' : 'BYOK Copilot & Diff', Icon: Bot },
           ].map(({ id, label, Icon }) => (
             <button
               key={id}
@@ -698,6 +840,266 @@ export function AiStudio({ locale = 'en', onOpenInPlayground }: AiStudioProps) {
                 })}
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: BYOK UNIVERSAL AI COPILOT & SAFE DIFF APPLY */}
+      {activeTab === 'byok' && (
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* Provider & Security Config Column */}
+          <div className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900">
+            <div>
+              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+                Universal BYOK Provider &amp; Local Fallback
+              </h2>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Works free offline with Local Deterministic Analyzer, or connect Gemini, OpenAI, Claude, OpenRouter, Groq, Mistral, DeepSeek, or Local Ollama using your own key.
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+              <strong>Key Hygiene Notice:</strong> Keys stay in browser memory by default. Only enable persistence if you trust this device. Never send secrets without checking confirmation below.
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <label className="block font-medium text-slate-700 dark:text-slate-300">
+                Provider
+                <select
+                  value={byokConfig.provider}
+                  onChange={(e) => {
+                    const pid = e.target.value as ByokProviderId;
+                    const meta = BYOK_PROVIDERS.find((p) => p.id === pid) ?? BYOK_PROVIDERS[0];
+                    updateByokConfig((prev) => ({
+                      ...prev,
+                      provider: pid,
+                      endpoint: meta.defaultEndpoint,
+                      model: meta.defaultModel,
+                    }));
+                  }}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                >
+                  {BYOK_PROVIDERS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block font-medium text-slate-700 dark:text-slate-300">
+                Endpoint URL
+                <input
+                  type="text"
+                  value={byokConfig.endpoint}
+                  onChange={(e) => updateByokConfig((prev) => ({ ...prev, endpoint: e.target.value }))}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                />
+              </label>
+
+              <label className="block font-medium text-slate-700 dark:text-slate-300">
+                Model ID
+                <input
+                  type="text"
+                  value={byokConfig.model}
+                  onChange={(e) => updateByokConfig((prev) => ({ ...prev, model: e.target.value }))}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                />
+              </label>
+
+              <div className="space-y-1.5">
+                <label className="block font-medium text-slate-700 dark:text-slate-300">
+                  API Key (Optional for Local Ollama / Custom)
+                  <div className="mt-1 flex gap-1.5">
+                    <input
+                      type="password"
+                      value={byokConfig.apiKey}
+                      onChange={(e) => updateByokConfig((prev) => ({ ...prev, apiKey: e.target.value }))}
+                      placeholder="Paste personal API key..."
+                      className="flex-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => updateByokConfig((prev) => ({ ...prev, apiKey: '' }))}
+                      title="Clear API Key"
+                      aria-label="Clear API Key"
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-300 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Clear</span>
+                    </button>
+                  </div>
+                </label>
+
+                <label className="flex cursor-pointer items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+                  <input
+                    type="checkbox"
+                    checked={byokConfig.persistKeyInLocalStorage}
+                    onChange={(e) =>
+                      updateByokConfig((prev) => ({ ...prev, persistKeyInLocalStorage: e.target.checked }))
+                    }
+                    className="accent-emerald-600"
+                  />
+                  <span>Remember key in browser localStorage on this device</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {/* Copilot Prompt + Context + Preview & Diff Apply Column */}
+          <div className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
+            <div className="grid gap-3 sm:grid-cols-3 text-xs">
+              <label className="block font-medium text-slate-700 dark:text-slate-300">
+                Specialist Role ({AI_SPECIALIST_ROLES.length})
+                <select
+                  value={byokRoleId}
+                  onChange={(e) => setByokRoleId(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                >
+                  {AI_SPECIALIST_ROLES.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block font-medium text-slate-700 dark:text-slate-300">
+                Engineering Mode
+                <select
+                  value={byokMode}
+                  onChange={(e) => setByokMode(e.target.value as AiEngineeringMode)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                >
+                  {AI_ENGINEERING_MODES.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block font-medium text-slate-700 dark:text-slate-300">
+                Active Project File
+                <select
+                  value={activeFileObj.path}
+                  onChange={(e) => setSelectedContextFile(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                >
+                  {activeProject ? (
+                    activeProject.files.map((f) => (
+                      <option key={f.path} value={f.path}>
+                        {f.path}
+                      </option>
+                    ))
+                  ) : (
+                    <option value="src/sample.js">src/sample.js</option>
+                  )}
+                </select>
+              </label>
+            </div>
+
+            <textarea
+              rows={3}
+              aria-label="BYOK Copilot engineering prompt"
+              value={byokPrompt}
+              onChange={(e) => setByokPrompt(e.target.value)}
+              placeholder="Describe the engineering audit, refactor, test generation, or fix..."
+              className="w-full rounded-lg border border-slate-300 bg-slate-50 p-3 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+            />
+
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              <input
+                type="checkbox"
+                checked={confirmExternalSend}
+                onChange={(e) => setConfirmExternalSend(e.target.checked)}
+                className="accent-emerald-600"
+              />
+              <span>
+                I explicitly approve sending snippets from &ldquo;{activeFileObj.path}&rdquo; to the selected external AI endpoint when clicking &ldquo;Send to BYOK Provider&rdquo;.
+              </span>
+            </label>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-testid="byok-run-local-btn"
+                onClick={() => void handleRunByokAssistant(false)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-700"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Run Offline Analyzer (Free · Zero Key)</span>
+              </button>
+              <button
+                type="button"
+                disabled={byokRunning}
+                onClick={() => void handleRunByokAssistant(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
+              >
+                <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{byokRunning ? 'Calling Provider...' : 'Send to BYOK Provider'}</span>
+              </button>
+            </div>
+
+            {byokResult && (
+              <div className="space-y-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <div className="flex items-center justify-between font-mono text-[11px] text-slate-500">
+                  <span>Source: {byokResult.providerLabel}</span>
+                  <span>Mode: {byokMode}</span>
+                </div>
+                <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-3 font-mono text-xs text-slate-200">
+                  {byokResult.analysisText}
+                </pre>
+
+                {byokResult.patch && (
+                  <div className="space-y-2 rounded-lg border border-emerald-500/40 bg-slate-950 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-semibold text-emerald-300">
+                        Preview &amp; Diff · {byokResult.patch.filePath}
+                      </span>
+                      {activeProject && onApplyProjectFilePatch && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onApplyProjectFilePatch(
+                              activeProject.id,
+                              byokResult.patch!.filePath,
+                              byokResult.patch!.proposedContent
+                            );
+                            setPatchAppliedMsg(
+                              `Applied patch to ${byokResult.patch!.filePath} inside "${activeProject.name}".`
+                            );
+                          }}
+                          className="rounded bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-500"
+                        >
+                          Approve &amp; Apply Patch
+                        </button>
+                      )}
+                    </div>
+                    <div className="max-h-40 overflow-auto font-mono text-[11px] leading-5">
+                      {byokResult.patch.diff.map((row, idx) => (
+                        <div
+                          key={idx}
+                          className={
+                            row.type === 'added'
+                              ? 'bg-emerald-950/70 text-emerald-300'
+                              : row.type === 'removed'
+                                ? 'bg-rose-950/70 text-rose-300'
+                                : 'text-slate-400'
+                          }
+                        >
+                          {row.type === 'added' ? '+ ' : row.type === 'removed' ? '- ' : '  '}
+                          {row.line}
+                        </div>
+                      ))}
+                    </div>
+                    {patchAppliedMsg && (
+                      <div className="font-mono text-xs text-emerald-400">{patchAppliedMsg}</div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

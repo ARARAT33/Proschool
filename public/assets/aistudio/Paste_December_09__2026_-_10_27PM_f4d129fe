@@ -1,0 +1,2160 @@
+# PROSCHOOL — ՀԱՄԱԸՆԴՀԱՆՈՒՐ ԾՐԱԳՐԱՎՈՐՄԱՆ, ՈՒՍՈՒՑՄԱՆ, ՀԵՏԱԶՈՏՈՒԹՅԱՆ ԵՎ ՄԱՍՆԱԳԻՏԱԿԱՆ ԱՇԽԱՏԱՆՔԻ ՀԱՄԱԿԱՐԳ
+## Մեծածավալ զարգացման տեխնիկական և ֆունկցիոնալ առաջադրանք
+
+Դու աշխատում ես ARARAT33/Proschool նախագծի վրա։
+
+GitHub Repository՝ https://github.com/ARARAT33/Proschool
+
+Քո խնդիրը սովորական կայք ավելացնելը չէ։ Քո նպատակն է Proschool-ը վերածել հնարավորինս ամբողջական, բազմագործառույթ, անհատականացվող, ընդլայնվող և մասնագիտական ծրագրավորման ու համակարգչային աշխատանքի միջավայրի։
+
+Proschool-ը պետք է դառնա մի հարթակ, որտեղ հնարավոր կլինի կատարել համակարգչով իրականացվող հնարավորինս շատ աշխատանքներ՝ ծրագրավորում, ուսուցում, հետազոտություն, դիզայն, տվյալների մշակում, վեբ մշակում, հավելվածների ստեղծում, համակարգերի նախագծում, արհեստական բանականության մշակում, կիբեռանվտանգության ուսուցում, DevOps, տվյալների բազաների կառավարում, փաստաթղթերի պատրաստում, թիմային աշխատանք և շատ այլ մասնագիտական գործառույթներ։
+
+Սա պետք է լինի ոչ թե բազմաթիվ իրարից անկախ գործիքների հավաքածու, այլ միասնական միջավայր՝ ընդհանուր ֆայլային համակարգով, նախագծերով, աշխատանքային տարածքներով, անհատական կարգավորումներով, ուսուցման առաջընթացով և փոխկապակցված գործիքներով։
+
+# I. ԱՄԵՆԱԿԱՐԵՎՈՐ ՍԱՀՄԱՆԱՓԱԿՈՒՄՆԵՐԸ
+
+## 1. ՈՉ ՄԻ CLOUDFLARE WORKERS ԾԱԽՍ
+
+Ես չեմ կարող օգտագործել Cloudflare Workers-ի սահմանաչափերը և չեմ ցանկանում դրանց վրա ծախս կատարել։
+
+Հետևաբար՝
+
+- Չստեղծես Cloudflare Worker։
+- Չստեղծես Worker API։
+- Չստեղծես Durable Objects։
+- Չօգտագործես Workers KV։
+- Չօգտագործես Cloudflare Queues։
+- Չօգտագործես Workers AI։
+- Չստեղծես Cloudflare Worker-ով աշխատող backend։
+- Չկառուցես համակարգ, որի հիմնական ֆունկցիոնալությունը կախված է Worker-ից։
+- Չստեղծես այնպիսի ֆունկցիաներ, որոնք անընդհատ պահանջում են վճարովի կամ սահմանափակ սերվերային մշակում։
+- Մի ավելացրու պարտադիր վճարովի API կամ վճարային ծառայություն։
+- Մի պահանջիր օգտատիրոջից բանկային քարտ։
+- Մի պահանջիր սեփական VPS կամ սերվեր։
+- Մի պահանջիր պարտադիր սեփական դոմեն։
+
+Cloudflare Pages-ը կարող է օգտագործվել որպես սովորական ստատիկ հոսթինգ՝ առանց Workers-ի։
+
+GitHub Pages-ը նույնպես կարող է օգտագործվել որպես ստատիկ հոսթինգ։
+
+## 2. ՕԳՏԱԳՈՐԾԻՐ ԲՐԱՈՒԶԵՐԻ ՏԵՂԱՅԻՆ ՀՆԱՐԱՎՈՐՈՒԹՅՈՒՆՆԵՐԸ
+
+Հնարավորինս շատ գործառույթներ իրականացրու անմիջապես օգտատիրոջ համակարգչի բրաուզերում։
+
+Օգտագործիր՝
+
+- JavaScript։
+- TypeScript։
+- WebAssembly։
+- Web Workers (բրաուզերի տեղային Web Workers, ոչ թե Cloudflare Workers)։
+- Shared Workers, երբ աջակցվում է։
+- Service Workers՝ օֆլայն հնարավորությունների համար։
+- IndexedDB։
+- LocalStorage։
+- SessionStorage։
+- Cache API։
+- Origin Private File System (OPFS)։
+- File System Access API։
+- WebRTC։
+- WebSocket միայն օգտատիրոջ կողմից տրամադրված արտաքին ծառայության դեպքում։
+- WebGPU։
+- WebGL։
+- Canvas API։
+- Web Audio API։
+- Web Crypto API։
+- Web Bluetooth՝ աջակցվող բրաուզերներում և օգտատիրոջ թույլտվությամբ։
+- Web Serial՝ աջակցվող բրաուզերներում և օգտատիրոջ թույլտվությամբ։
+- WebUSB՝ աջակցվող բրաուզերներում և օգտատիրոջ թույլտվությամբ։
+- Clipboard API։
+- Drag and Drop API։
+- Notifications API՝ թույլտվությամբ։
+- BroadcastChannel։
+- SharedArrayBuffer՝ համապատասխան անվտանգության պայմանների դեպքում։
+
+Կարևոր է տարբերակել բրաուզերի Web Workers-ը Cloudflare Workers-ից։ Առաջինը տեղային տեխնոլոգիա է և կարող է օգտագործվել առանց Cloudflare Workers ծախսի։
+
+## 3. ԱՆՊԱՅՄԱՆ ՊԱՀՊԱՆԻՐ ԳՈՐԾՈՂ ՆԱԽԱԳԻԾԸ
+
+Մինչև որևէ փոփոխություն կատարելը ուսումնասիրիր ամբողջ repository-ն։
+
+Մի ջնջիր կամ չփոխարինես գործող՝
+
+- Էջերը։
+- Բաղադրիչները։
+- Դասընթացները։
+- Գործիքները։
+- Խաղահրապարակները։
+- Լեզուների կատալոգները։
+- Նախագծերը։
+- Գործիքների կատալոգները։
+- AI Studio-ն։
+- Learning Center-ը։
+- Playground Studio-ն։
+- Ecosystem Hub-ը։
+- Tools Hub-ը։
+- Cybersecurity Lab-ը։
+- P2P Collaboration Studio-ն։
+- Innovation Lab-ը։
+- Books Library-ն։
+- MCP Studio-ն։
+- Այլ արդեն գոյություն ունեցող հնարավորությունները։
+
+Նախ ուսումնասիրիր յուրաքանչյուր բաղադրիչ, հասկացիր դրա գործառույթը և միայն դրանից հետո զարգացրու այն։
+
+Եթե անհրաժեշտ է վերակառուցել որևէ հատված, պահպանիր հին ֆունկցիոնալությունը և տվյալները։
+
+Մի փոխարինիր իրական գործառույթները գեղեցիկ, բայց անգործունակ կոճակներով։
+
+Մի ստեղծիր կեղծ ցուցադրական գործառույթներ և մի ներկայացրու սիմուլյացիան որպես իրական համակարգ։
+
+Յուրաքանչյուր հնարավորության մոտ հստակ նշիր՝
+1. Ամբողջությամբ աշխատում է։
+2. Աշխատում է բրաուզերում՝ որոշ սահմանափակումներով։
+3. Պահանջում է օգտատիրոջ արտաքին ծառայություն։
+4. Միայն ուսումնական սիմուլյացիա է։
+5. Դեռ մշակման փուլում է։
+
+# II. PROSCHOOL-Ի ՆՈՐ ՀԻՄՆԱԿԱՆ ԳԱՂԱՓԱՐԸ
+
+Proschool-ը պետք է դառնա միասնական Developer Operating Environment։
+
+Ստեղծիր ընդհանուր միջավայր, որտեղ բոլոր գործիքները փոխկապակցված են։
+
+Օգտատերը պետք է ունենա՝
+
+- Անհատական աշխատանքային տարածք։
+- Իր սեփական նախագծերի ցանկ։
+- Իր ֆայլերի և թղթապանակների կառուցվածք։
+- Ծրագրավորման IDE։
+- Տեղային տերմինալ։
+- Տեղային ֆայլային կառավարիչ։
+- Դասընթացների համակարգ։
+- Գործիքների կենտրոն։
+- AI օգնականների կենտրոն։
+- Տվյալների բազաների կենտրոն։
+- API կենտրոն։
+- Git կենտրոն։
+- Թեստավորման կենտրոն։
+- Դիզայնի կենտրոն։
+- Հետազոտական կենտրոն։
+- Անվտանգության կենտրոն։
+- DevOps կենտրոն։
+- Թիմային աշխատանքային տարածք։
+- Անհատական կառավարման վահանակ։
+
+Բոլոր բաժինները պետք է կարողանան աշխատել նույն նախագծի հետ։
+
+Օրինակ՝ օգտատերը ստեղծում է React նախագիծ IDE-ում, բացում է այն ֆայլային կառավարիչով, աշխատեցնում է հասանելի տեղային runtime-ով, ստուգում է API գործիքով, թեստավորում է Testing Center-ում, վերլուծում է AI օգնականով, պահպանում է Git պատմությունը և տեղադրում է GitHub Pages-ում։
+
+Այս ամբողջ աշխատանքային շղթան պետք է իրականացվի Proschool-ի միասնական միջավայրում։
+
+# III. ԱՆՀԱՏԱԿԱՆ ԱՇԽԱՏԱՆՔԱՅԻՆ ՏԱՐԱԾՔ
+
+Ստեղծիր ամբողջական Personal Workspace համակարգ։
+
+Յուրաքանչյուր օգտատեր պետք է կարողանա ստեղծել իր աշխատանքային միջավայրը։
+
+Ավելացրու՝
+
+1. Անհատական Dashboard։
+2. Վերջին բացված նախագծեր։
+3. Վերջին խմբագրված ֆայլեր։
+4. Սիրված գործիքներ։
+5. Վերջին դասընթացներ։
+6. Առաջընթացի վիճակագրություն։
+7. Անհատական նշումներ։
+8. Անհատական առաջադրանքներ։
+9. Աշխատանքային օրացույց։
+10. Նախագծերի ժամանակացույց։
+11. Նպատակների համակարգ։
+12. Աշխատանքային ժամերի հաշվիչ։
+13. Նյութերի պահոց։
+14. Կոդի հատվածների պահոց։
+15. Անհատական գրադարան։
+16. Պահպանված API-ներ։
+17. Պահպանված SQL հարցումներ։
+18. Նախագծերի ձևանմուշներ։
+19. Անհատական դյուրանցումներ։
+20. Անհատական կարգավորումներ։
+
+Ավելացրու Dashboard-ի խմբագրման հնարավորություն։
+
+Օգտատերը պետք է կարողանա՝
+- Տեղափոխել վահանակի բլոկները։
+- Թաքցնել ավելորդ բաժինները։
+- Ավելացնել իր սիրելի գործիքները։
+- Փոխել դասավորությունը։
+- Ընտրել գունային թեման։
+- Ընտրել բաց կամ մուգ միջավայր։
+- Ստեղծել մի քանի աշխատանքային պրոֆիլ։
+- Յուրաքանչյուր պրոֆիլի համար ունենալ տարբեր գործիքներ և դասավորություն։
+
+Տվյալները պահիր IndexedDB-ում և անհրաժեշտության դեպքում ապահովիր արտահանման ու ներմուծման հնարավորություններ։
+
+# IV. ԱՄԲՈՂՋԱԿԱՆ IDE — PROSCHOOL CODE STUDIO
+
+Սա պետք է դառնա հարթակի հիմնական կենտրոնը։
+
+Ստեղծիր մասնագիտական բազմալեզու IDE։
+
+## 1. Կոդի խմբագրիչ
+
+Ավելացրու Monaco Editor կամ CodeMirror 6՝ ըստ նախագծի տեխնիկական հնարավորությունների։
+
+Աջակցիր՝
+
+- Syntax highlighting։
+- Autocomplete։
+- IntelliSense։
+- Code folding։
+- Multi-cursor։
+- Find and replace։
+- Search across files։
+- Bracket matching։
+- Minimap։
+- Line numbers։
+- Error highlighting։
+- Code formatting։
+- Code snippets։
+- Multiple tabs։
+- Split editor։
+- Read-only mode։
+- Diff viewer։
+- Markdown preview։
+- JSON viewer։
+- XML viewer։
+- YAML viewer։
+- CSV editor։
+- SQL editor։
+- Hex viewer։
+- Binary file information։
+- Theme customization։
+
+## 2. Ծրագրավորման լեզուների աջակցություն
+
+Ստեղծիր լեզուների ամբողջական կատալոգ։
+
+Ավելացրու առնվազն՝
+
+Web:
+- HTML
+- CSS
+- JavaScript
+- TypeScript
+- JSX
+- TSX
+- Web Components
+- SVG
+- WebAssembly
+
+Frontend:
+- React
+- Vue
+- Angular
+- Svelte
+- SolidJS
+- Next.js
+- Nuxt
+- Astro
+- Tailwind CSS
+- Bootstrap
+- Sass
+- Less
+
+Backend:
+- Node.js
+- Deno
+- Bun
+- Python
+- PHP
+- Ruby
+- Java
+- Kotlin
+- C#
+- Go
+- Rust
+- Elixir
+- Scala
+- Dart
+- Swift
+
+Systems:
+- C
+- C++
+- Rust
+- Assembly
+- Zig
+- Fortran
+- Ada
+- WebAssembly Text Format
+
+Data:
+- SQL
+- PostgreSQL SQL
+- MySQL SQL
+- SQLite SQL
+- MongoDB Query Language
+- R
+- Julia
+- MATLAB-compatible educational examples
+
+Other:
+- Bash
+- PowerShell
+- Batch
+- Lua
+- Perl
+- Haskell
+- OCaml
+- Erlang
+- Prolog
+- Lisp
+- Solidity
+- Vyper
+- Verilog
+- VHDL
+- GraphQL
+- Protobuf
+- JSON
+- YAML
+- TOML
+- XML
+- Markdown
+- LaTeX
+- Dockerfile
+- Terraform HCL
+- Nix
+- CMake
+- Makefile
+
+Յուրաքանչյուր լեզվի համար ստեղծիր՝
+- Լեզվի նկարագրություն։
+- Սինտաքսի ուղեցույց։
+- Օրինակներ։
+- Փոքր նախագծեր։
+- Կոդի խմբագրիչի աջակցություն։
+- Հնարավորության դեպքում տեղային կատարում։
+- Թեստեր։
+- Դեբագինգի ուղեցույց։
+- Փաստաթղթեր։
+- Առաջադրանքներ։
+- Լեզվի հետ կապված գործիքների ցանկ։
+
+Մի ներկայացրու միայն syntax highlighting-ը որպես լեզվի լիարժեք աջակցություն։
+
+## 3. Ֆայլերի համակարգ
+
+Ստեղծիր IDE-ի ներսում ֆայլերի կառավարիչ։
+
+Օգտատերը պետք է կարողանա՝
+- Ստեղծել ֆայլեր։
+- Ստեղծել թղթապանակներ։
+- Վերանվանել։
+- Պատճենել։
+- Տեղափոխել։
+- Ջնջել՝ հաստատմամբ։
+- Բացել ֆայլեր։
+- Ներբեռնել։
+- Ներմուծել։
+- Արտահանել։
+- Աշխատել մի քանի նախագծերի հետ։
+- Ստեղծել ֆայլերի ծառ։
+- Կատարել ամբողջական որոնում։
+- Զտել ըստ ֆայլի տեսակի։
+- Համեմատել տարբերակները։
+- Վերականգնել նախորդ տարբերակները։
+
+Ավելացրու ֆայլերի տեղային պահպանման տարբերակներ՝ IndexedDB և OPFS։
+
+File System Access API-ն օգտագործիր միայն այն բրաուզերներում, որտեղ այն աջակցվում է, և պահանջիր օգտատիրոջ թույլտվությունը։
+
+Պահպանիր ներմուծված ֆայլերի կառուցվածքը։
+
+## 4. Runtime և ծրագրերի կատարում
+
+Ստեղծիր իրական հնարավորությունների վրա հիմնված Execution Center։
+
+Աջակցիր բրաուզերում աշխատող runtime-ներին՝
+
+- JavaScript։
+- TypeScript՝ հասանելի compiler-ի միջոցով։
+- HTML/CSS/JS։
+- WebAssembly։
+- Python՝ Pyodide-ի միջոցով։
+- Lua՝ համապատասխան WASM runtime-ով։
+- SQL՝ SQLite WASM-ի միջոցով։
+- C/C++՝ հասանելի WASM compiler/runtime-ի միջոցով, եթե հնարավոր է։
+- Regex։
+- JSON։
+- Markdown։
+- SVG։
+- Canvas։
+- WebGL։
+- WebGPU։
+
+Կատարիր երկարատև կամ ծանր հաշվարկները տեղային Web Worker-ներում, որպեսզի UI-ն չսառչի։
+
+Ստեղծիր Execution Profiles։
+
+Յուրաքանչյուր runtime-ի համար ցուցադրիր՝
+- Աջակցվող լեզու։
+- Աջակցվող տարբերակ։
+- Կատարման միջավայր։
+- Հիշողության սահմանափակում։
+- Կատարման սահմանափակում։
+- Արդյոք օֆլայն է աշխատում։
+- Արդյոք ներբեռնում է runtime։
+- Արդյոք պահանջում է ինտերնետ։
+
+Անվտանգության համար մեկուսացրու կոդի կատարումը։ Մի աշխատեցրու օգտատիրոջ կամ ներմուծված կոդը Proschool-ի հիմնական origin-ի լիարժեք իրավունքներով։
+
+Օգտագործիր sandboxed iframe, Web Workers և անհրաժեշտության դեպքում առանձին origin։
+
+Մի հայտարարիր, որ Java, C++, Rust, Go, PHP կամ այլ լեզուները ամբողջությամբ աշխատում են բրաուզերում, եթե իրական compiler/runtime չկա։
+
+Այդ լեզուների համար առաջարկիր՝
+- Կոդի խմբագրում։
+- Ստատիկ ստուգումներ։
+- Օրինակների ուսումնասիրություն։
+- Կոդի ձևավորում։
+- Արտաքին runtime միացնելու հնարավորություն։
+- Օգտատիրոջ սեփական API endpoint-ի միացման հնարավորություն։
+
+# V. PROSCHOOL TERMINAL
+
+Զարգացրու գործող Terminal Engine-ը։
+
+Ստեղծիր երկու տարբեր ռեժիմ։
+
+## A. Browser Terminal
+
+Տեղային վիրտուալ տերմինալ՝ ֆայլային համակարգով։
+
+Ավելացրու՝
+
+- ls
+- cd
+- pwd
+- mkdir
+- touch
+- cat
+- less
+- head
+- tail
+- cp
+- mv
+- rm
+- find
+- grep
+- echo
+- clear
+- tree
+- history
+- help
+- man
+- which
+- env
+- export
+- date
+- whoami
+- chmod՝ միայն վիրտուալ ֆայլային համակարգի սահմաններում
+- zip/unzip՝ հասանելի գրադարանով
+- tar՝ հասանելի գրադարանով
+- curl՝ միայն հասանելի ցանցային հնարավորությունների սահմաններում
+- wget՝ նույն սահմանափակումներով
+- git
+- npm/yarn/pnpm՝ համապատասխան տեղային կամ ցուցադրական հնարավորություններով
+- python՝ եթե runtime-ը հասանելի է
+- node՝ եթե runtime-ը հասանելի է
+- sqlite3՝ WASM տարբերակով
+- grep
+- sed՝ հնարավորության դեպքում
+- awk՝ հնարավորության դեպքում
+
+Հրամանները պետք է ունենան իրական արդյունքներ իրենց հայտարարված միջավայրում։
+
+Մի ստեղծիր կեղծ Linux համակարգ՝ ներկայացնելով այն որպես իրական Linux։
+
+## B. External Terminal Connection
+
+Ավելացրու արտաքին իրական տերմինալին միանալու հնարավորություն։
+
+Օգտատերը կարող է իր սեփական համակարգչում տեղադրել կամ գործարկել իր ընտրած տեղային կապակցիչը և միացնել այն Proschool-ին։
+
+Այդ կապակցիչը կարող է օգտատիրոջ կողմից կառավարվող բաց կոդով ծրագիր լինել։
+
+Պետք է աջակցի՝
+- Localhost connection։
+- SSH gateway՝ արտաքին ծառայության միջոցով։
+- Remote development։
+- Linux terminal։
+- Windows PowerShell։
+- Windows CMD։
+- macOS Terminal։
+- WSL։
+- Docker CLI։
+- Kubernetes CLI։
+
+Կապակցիչը պետք է ունենա հստակ թույլտվություններ։ Proschool-ը չպետք է առանց օգտատիրոջ համաձայնության կատարի հրամաններ նրա համակարգչում։
+
+# VI. AI SOFTWARE ENGINEERING CENTER
+
+Ստեղծիր առանձին AI կենտրոն, որը կօգնի ծրագրավորողներին ամբողջ ծրագրավորման գործընթացում։
+
+AI-ն պետք է կարողանա աշխատել նախագծի համատեքստով, ոչ միայն առանձին հաղորդագրություններով։
+
+Ավելացրու՝
+
+1. AI Code Assistant։
+2. AI Project Architect։
+3. AI Debugging Assistant։
+4. AI Code Reviewer։
+5. AI Refactoring Assistant։
+6. AI Documentation Writer։
+7. AI Test Generator։
+8. AI Security Reviewer։
+9. AI SQL Assistant։
+10. AI API Assistant։
+11. AI Frontend Assistant։
+12. AI Backend Assistant։
+13. AI DevOps Assistant։
+14. AI Data Science Assistant։
+15. AI Mobile Development Assistant։
+16. AI Game Development Assistant։
+17. AI Learning Tutor։
+18. AI Algorithm Tutor։
+19. AI Research Assistant։
+20. AI Project Manager։
+
+## AI-ի աշխատանքի եղանակները
+
+Ավելացրու՝
+
+- Chat Mode։
+- Project Mode։
+- Code Mode։
+- Debug Mode։
+- Review Mode։
+- Learning Mode։
+- Architecture Mode։
+- Research Mode։
+- Autonomous Mode՝ միայն սահմանված թույլտվություններով։
+
+AI-ն պետք է կարողանա՝
+- Ուսումնասիրել նախագծի ֆայլերը։
+- Բացատրել կոդը։
+- Առաջարկել փոփոխություններ։
+- Ստեղծել նոր ֆայլեր։
+- Փոփոխել ընտրված ֆայլերը։
+- Համեմատել փոփոխությունները։
+- Գտնել սխալները։
+- Գեներացնել թեստեր։
+- Պատրաստել փաստաթղթեր։
+- Առաջարկել ճարտարապետություն։
+- Բացատրել ծրագրավորման հասկացությունները։
+- Ստեղծել ուսումնական առաջադրանքներ։
+
+AI-ի կողմից փոփոխվող յուրաքանչյուր ֆայլ պետք է անցնի Preview և Diff փուլերով։ Օգտատերը պետք է հաստատի փոփոխությունները։
+
+## AI API Providers
+
+Մի ստեղծիր պարտադիր վճարովի AI համակարգ։
+
+Ստեղծիր BYOK՝ Bring Your Own Key համակարգ։
+
+Օգտատերը կարող է ավելացնել իր սեփական API բանալիները՝
+
+- Google Gemini։
+- OpenAI։
+- Anthropic։
+- OpenRouter։
+- Groq։
+- Mistral։
+- DeepSeek։
+- Ollama՝ օգտատիրոջ տեղային համակարգչում։
+- Այլ OpenAI-compatible endpoint-ներ։
+
+Ավելացրու՝
+- API key manager։
+- Provider profiles։
+- Model selector։
+- Connection test։
+- Token usage։
+- Error handling։
+- Model capabilities։
+- Context size։
+- Streaming։
+- API usage statistics։
+
+Կարևոր է՝ ստատիկ կայքի frontend-ում պահվող API key-ը լիարժեք գաղտնի չէ։ Մի ներկայացրու այն որպես անվտանգ սերվերային գաղտնիք։ Զգուշացրու օգտատիրոջը և թույլ տուր հեռացնել բանալիները։ Հնարավորության դեպքում օգտագործիր օգտատիրոջ տեղային կամ արտաքին վստահելի միջավայր։
+
+AI-ի բոլոր հնարավորությունները պետք է հասանելի լինեն նաև առանց AI API-ի՝ սովորական գործիքների և ուսումնական նյութերի միջոցով։
+
+# VII. FRONTEND DEVELOPMENT CENTER
+
+Ստեղծիր լիարժեք Frontend կենտրոն։
+
+Բաժիններ՝
+
+- HTML Studio։
+- CSS Studio։
+- JavaScript Studio։
+- TypeScript Studio։
+- React Studio։
+- Vue Studio։
+- Angular Studio։
+- Svelte Studio։
+- Next.js Learning Studio։
+- Tailwind Studio։
+- Bootstrap Studio։
+- Web Components Studio։
+- SVG Studio։
+- Canvas Studio։
+- WebGL Studio։
+- WebGPU Studio։
+- Animation Studio։
+- Responsive Design Studio։
+- Accessibility Studio։
+- UI Component Builder։
+- Design System Builder։
+- Website Builder։
+- Landing Page Builder։
+- Email Template Builder։
+- PWA Builder։
+
+Յուրաքանչյուր բաժնում ավելացրու՝
+- Դասընթացներ։
+- Կոդի խմբագրիչ։
+- Live Preview։
+- Պատրաստի օրինակներ։
+- Փորձարկումներ։
+- Նմուշային նախագծեր։
+- Փաստաթղթեր։
+- Լավագույն փորձի ուղեցույցներ։
+
+## Visual Website Builder
+
+Ստեղծիր քաշել-տեղադրել սկզբունքով կայքերի կառուցման միջավայր։
+
+Օգտատերը պետք է կարողանա՝
+- Ավելացնել բաժիններ։
+- Ավելացնել տեքստ։
+- Ավելացնել նկարներ։
+- Ավելացնել կոճակներ։
+- Ավելացնել քարտեր։
+- Ավելացնել նավիգացիա։
+- Ավելացնել ձևեր։
+- Ավելացնել աղյուսակներ։
+- Կարգավորել դասավորությունը։
+- Կարգավորել գույները։
+- Կարգավորել տառատեսակները։
+- Կառուցել responsive էջեր։
+- Խմբագրել HTML/CSS։
+- Տեսնել իրական preview։
+- Արտահանել HTML/CSS/JS նախագիծ։
+- Արտահանել ZIP։
+
+Ավելացրու component library, որտեղ հնարավոր կլինի պահպանել և վերաօգտագործել սեփական բաղադրիչները։
+
+# VIII. BACKEND DEVELOPMENT CENTER
+
+Ստեղծիր Backend զարգացման կենտրոն։
+
+Թեմաներ՝
+
+- Node.js։
+- Express։
+- Fastify։
+- NestJS։
+- Deno։
+- Bun։
+- Python։
+- Django։
+- Flask։
+- FastAPI։
+- PHP։
+- Laravel։
+- Symfony։
+- Java։
+- Spring Boot։
+- C#։
+- ASP.NET Core։
+- Go։
+- Rust։
+- Ruby on Rails։
+- GraphQL։
+- REST API։
+- WebSocket։
+- Authentication։
+- Authorization։
+- Sessions։
+- JWT։
+- OAuth։
+- Caching։
+- Queues։
+- Background jobs։
+- File uploads։
+- Email systems։
+- Logging։
+- Monitoring։
+
+Ավելացրու backend նախագծերի ձևանմուշներ, կոդի խմբագրիչներ, ճարտարապետության բացատրություններ և արտաքին runtime միացնելու հնարավորություններ։
+
+Backend server-ը մի ներկայացրու որպես Proschool-ի ներսում աշխատող, եթե իրական server չկա։
+
+# IX. DATABASE DEVELOPMENT CENTER
+
+Ստեղծիր տվյալների բազաների մասնագիտական կենտրոն։
+
+Ավելացրու՝
+
+- SQL Editor։
+- SQLite Studio։
+- PostgreSQL Studio։
+- MySQL Studio։
+- MariaDB Studio։
+- MongoDB Studio։
+- Redis Studio։
+- IndexedDB Explorer։
+- Database Schema Designer։
+- ER Diagram Builder։
+- Query Builder։
+- Migration Builder։
+- Database Documentation։
+- Data Import/Export։
+- CSV Import։
+- JSON Import։
+- SQL Dump Viewer։
+- Query History։
+- Query Formatter։
+- Query Explainer։
+- Database Comparison։
+- Table Designer։
+- Index Analyzer։
+- Data Generator։
+
+SQLite WASM-ը պետք է աշխատի անմիջապես բրաուզերում։
+
+Այլ տվյալների բազաների համար ստեղծիր արտաքին connection profile-ներ։
+
+Անհրաժեշտության դեպքում աջակցիր օգտատիրոջ սեփական database endpoint-ներին։
+
+Մի պահանջիր Proschool-ի սեփական backend։
+
+Connection string-երը պահիր հնարավորինս անվտանգ՝ հստակ զգուշացումներով և առանց դրանք անզգուշորեն հրապարակելու։
+
+# X. API DEVELOPMENT CENTER
+
+Ստեղծիր API-ի ամբողջական մշակման միջավայր։
+
+Ավելացրու՝
+
+- REST API Client։
+- GraphQL Client։
+- WebSocket Client։
+- SSE Viewer։
+- HTTP Request Builder։
+- Headers Editor։
+- Query Parameters Editor։
+- Authentication Builder։
+- JSON Body Editor։
+- XML Body Editor։
+- Form Data Editor։
+- Response Viewer։
+- Response Headers։
+- Status Code Inspector։
+- Request History։
+- API Collections։
+- API Environment Variables։
+- API Documentation Generator։
+- OpenAPI Viewer։
+- Swagger-compatible Documentation։
+- API Mock Server՝ բրաուզերի տեղային հնարավորությունների սահմաններում։
+- JSON Schema Validator։
+- GraphQL Schema Explorer։
+- API Performance Tester՝ սահմանափակումներով։
+
+Ավելացրու API նախագծերի պահոց և ներմուծման/արտահանման հնարավորություն։
+
+CORS սահմանափակումները ներկայացրու ճիշտ։ Մի խոստացիր, որ բրաուզերից հնարավոր է դիմել բոլոր արտաքին API-ներին։ Տրամադրիր համապատասխան բացատրություն և արտաքին connector-ի տարբերակ։
+
+# XI. MOBILE DEVELOPMENT CENTER
+
+Ստեղծիր բջջային հավելվածների մշակման ուսումնական և նախագծային կենտրոն։
+
+Աջակցիր՝
+
+- Android Development։
+- Kotlin։
+- Java Android։
+- Jetpack Compose։
+- Flutter։
+- Dart։
+- React Native։
+- Expo։
+- Swift։
+- SwiftUI։
+- iOS Architecture։
+- PWA։
+- Capacitor։
+- Ionic։
+- Responsive Mobile Web։
+- Mobile UI Design։
+- Mobile API Integration։
+- Mobile Testing։
+
+Ավելացրու՝
+- Էկրանի չափերի սիմուլյատոր։
+- Mobile layout preview։
+- Touch interaction tester։
+- Mobile navigation examples։
+- App architecture examples։
+- Mobile UI component library։
+- APK/AAB-ի կառուցման ուղեցույցներ։
+- iOS build-ի ուղեցույցներ։
+- Սարքի վրա փորձարկման հրահանգներ։
+
+Մի ներկայացրու իրական Android/iOS build, եթե այն չի կատարվում համապատասխան գործիքակազմով կամ արտաքին build ծառայությամբ։
+
+# XII. GAME DEVELOPMENT CENTER
+
+Ստեղծիր խաղերի մշակման ամբողջական կենտրոն։
+
+Աջակցիր՝
+
+- JavaScript Canvas Games։
+- WebGL Games։
+- WebGPU Games։
+- Three.js։
+- Babylon.js։
+- Phaser։
+- PixiJS։
+- Godot։
+- Unity։
+- Unreal Engine։
+- C++ Game Development։
+- C# Game Development։
+- Blender։
+- Game Physics։
+- Collision Detection։
+- Animation։
+- Game AI։
+- Procedural Generation։
+- Multiplayer Architecture։
+- Game Networking։
+- Shader Programming։
+- 2D Game Development։
+- 3D Game Development։
+
+Ավելացրու՝
+- 2D Scene Editor։
+- Sprite Editor։
+- Tilemap Editor։
+- Animation Timeline։
+- Physics Playground։
+- Particle Playground։
+- Shader Playground։
+- Game Asset Library։
+- Game Logic Visualizer։
+- Level Design Tutorials։
+- Game Project Templates։
+
+Բրաուզերում իրական աշխատող խաղային գործիքները իրականացրու տեղային տեխնոլոգիաներով։
+
+# XIII. AI, MACHINE LEARNING ԵՎ DATA SCIENCE
+
+Ստեղծիր առանձին AI & Data Science համալսարան և գործիքակազմ։
+
+Բաժիններ՝
+
+- Python for AI։
+- NumPy։
+- Pandas։
+- Polars։
+- Matplotlib։
+- Scikit-learn։
+- PyTorch։
+- TensorFlow։
+- Keras։
+- Transformers։
+- NLP։
+- Computer Vision։
+- Deep Learning։
+- Reinforcement Learning։
+- Neural Networks։
+- LLM Engineering։
+- RAG։
+- Vector Databases։
+- Embeddings։
+- Model Evaluation։
+- Prompt Engineering։
+- AI Agents։
+- Model Quantization։
+- ONNX։
+- WebGPU ML։
+- WASM ML։
+
+Ավելացրու՝
+- Dataset Explorer։
+- CSV Analyzer։
+- Data Cleaning Studio։
+- Chart Builder։
+- Statistical Calculator։
+- Regression Playground։
+- Classification Playground։
+- Neural Network Visualizer։
+- Transformer Visualizer։
+- Attention Map Visualizer։
+- Tokenizer Playground։
+- Embedding Visualizer։
+- Model Comparison։
+- Training Progress Visualizer։
+- Model Evaluation Dashboard։
+
+Օգտագործիր բրաուզերի WebGPU կամ WASM հնարավորությունները, երբ հնարավոր է։
+
+Ծանր մոդելների ուսուցման համար մի պահանջիր Proschool-ի backend։ Տրամադրիր օգտատիրոջ տեղային runtime կամ իր ընտրած արտաքին compute ծառայությունը միացնելու տարբերակ։
+
+# XIV. CYBERSECURITY CENTER
+
+Զարգացրու գործող Cybersecurity Lab-ը։
+
+Ստեղծիր ամբողջական ուսումնական կիբեռանվտանգության միջավայր։
+
+Բաժիններ՝
+
+- Computer Security Fundamentals։
+- Network Security։
+- Web Security։
+- OWASP Top 10։
+- Secure Coding։
+- Cryptography։
+- Hashing։
+- Digital Signatures։
+- Authentication Security։
+- Authorization Security։
+- SQL Injection Lab։
+- XSS Lab։
+- CSRF Lab։
+- SSRF Education Lab։
+- Path Traversal Lab։
+- File Upload Security Lab։
+- Input Validation Lab։
+- Password Security։
+- Threat Modeling։
+- Security Architecture։
+- Linux Security։
+- Windows Security։
+- Cloud Security։
+- Container Security։
+- Dependency Security։
+- Static Analysis։
+- Dynamic Analysis։
+- Digital Forensics։
+- Incident Response։
+- CTF Challenges։
+
+Ստեղծիր անվտանգ ուսումնական sandbox-ներ, որտեղ խոցելիությունները ցուցադրվում են միայն հատուկ պատրաստված լաբորատոր միջավայրերում։
+
+Ավելացրու՝
+- Security Checklist։
+- Vulnerability Report Builder։
+- Secure Code Review։
+- Dependency Audit։
+- Secret Detection։
+- Threat Model Designer։
+- Attack Surface Diagram։
+- Cryptography Playground։
+- Network Packet Learning Visualizer։
+- CTF Scoreboard։
+
+Մի իրականացրու իրական համակարգերի չարտոնված ներխուժում կամ վտանգավոր գործողությունների ավտոմատացում։ Բոլոր փորձարկումները պետք է լինեն թույլատրված լաբորատոր միջավայրում կամ օգտատիրոջ սեփական համակարգերում։
+
+# XV. DEVOPS, CLOUD ԵՎ SYSTEMS ENGINEERING
+
+Ստեղծիր DevOps և համակարգային ինժեներիայի կենտրոն։
+
+Թեմաներ՝
+
+- Linux։
+- Windows Administration։
+- PowerShell։
+- Bash։
+- Git։
+- GitHub։
+- GitLab։
+- CI/CD։
+- GitHub Actions։
+- Docker։
+- Docker Compose։
+- Kubernetes։
+- Helm։
+- Terraform։
+- Ansible։
+- Nginx։
+- Apache։
+- DNS։
+- HTTP։
+- HTTPS։
+- TLS։
+- Networking։
+- SSH։
+- Monitoring։
+- Logging։
+- Observability։
+- Prometheus։
+- Grafana։
+- OpenTelemetry։
+- Infrastructure as Code։
+- Cloud Architecture։
+- Serverless Architecture։
+- Static Hosting։
+- Edge Computing։
+- Storage Systems։
+
+Ավելացրու՝
+- Dockerfile Editor։
+- Compose Editor։
+- Kubernetes YAML Editor։
+- YAML Validator։
+- Terraform Formatter։
+- CI/CD Pipeline Builder։
+- Pipeline Visualizer։
+- Deployment Checklist։
+- Environment Variable Manager։
+- Architecture Diagram Builder։
+- Network Topology Designer։
+- DNS Record Learning Tool։
+- HTTP Inspector։
+- TLS Certificate Inspector։
+- Log Viewer։
+- Monitoring Dashboard Designer։
+
+Մի ստեղծիր պարտադիր ամպային սերվեր։ Աշխատանքային կապակցումները թող լինեն կամ տեղային, կամ օգտատիրոջ ընտրած արտաքին ծառայությունների միջոցով։
+
+# XVI. HARDWARE, EMBEDDED ԵՎ ROBOTICS CENTER
+
+Ստեղծիր համակարգչային տեխնիկայի և ցածր մակարդակի ծրագրավորման կենտրոն։
+
+Թեմաներ՝
+
+- Computer Architecture։
+- CPU Architecture։
+- GPU Architecture։
+- Memory Architecture։
+- Operating Systems։
+- Assembly։
+- C։
+- C++։
+- Rust Systems Programming։
+- Embedded C։
+- Microcontrollers։
+- Arduino։
+- ESP32։
+- Raspberry Pi։
+- FPGA։
+- Digital Logic։
+- Verilog։
+- VHDL։
+- IoT։
+- Robotics։
+- Sensors։
+- Actuators։
+- Serial Communication։
+- USB Protocols։
+- Bluetooth։
+- I2C։
+- SPI։
+- UART։
+
+Ավելացրու՝
+- CPU Simulator։
+- Assembly Playground։
+- Memory Visualizer։
+- Cache Simulator։
+- Digital Logic Simulator։
+- Boolean Algebra Tool։
+- Circuit Designer։
+- Logic Gate Playground։
+- Arduino Code Editor։
+- ESP32 Learning Lab։
+- Sensor Data Visualizer։
+- Robot Movement Simulator։
+- Finite State Machine Designer։
+- Protocol Learning Tools։
+
+Բրաուզերի Web Serial/WebUSB/Web Bluetooth հնարավորությունները օգտագործիր միայն օգտատիրոջ թույլտվությամբ և աջակցվող միջավայրերում։
+
+# XVII. MATHEMATICS, PHYSICS ԵՎ COMPUTER SCIENCE
+
+Ստեղծիր ամբողջական տեխնիկական գիտությունների կենտրոն։
+
+Մաթեմատիկա՝
+
+- Arithmetic։
+- Algebra։
+- Geometry։
+- Trigonometry։
+- Calculus։
+- Linear Algebra։
+- Discrete Mathematics։
+- Probability։
+- Statistics։
+- Number Theory։
+- Graph Theory։
+- Optimization։
+- Numerical Methods։
+- Logic։
+- Combinatorics։
+
+Ֆիզիկա՝
+
+- Mechanics։
+- Thermodynamics։
+- Electromagnetism։
+- Optics։
+- Waves։
+- Quantum Physics։
+- Electronics։
+- Computational Physics։
+
+Computer Science՝
+
+- Algorithms։
+- Data Structures։
+- Operating Systems։
+- Compilers։
+- Interpreters։
+- Automata Theory։
+- Formal Languages։
+- Computer Networks։
+- Distributed Systems։
+- Databases։
+- Computer Architecture։
+- Complexity Theory։
+- Information Theory։
+- Cryptography։
+- Parallel Computing։
+
+Ավելացրու՝
+- Graphing Calculator։
+- Equation Solver։
+- Matrix Calculator։
+- Vector Calculator։
+- Geometry Construction։
+- 3D Math Visualizer։
+- Function Plotter։
+- Statistics Lab։
+- Probability Simulator։
+- Algorithm Visualizer։
+- Sorting Visualizer։
+- Graph Algorithm Visualizer։
+- Data Structure Playground։
+- Automata Simulator։
+- Turing Machine Simulator։
+- Compiler Construction Lab։
+- Boolean Logic Simulator։
+- Physics Simulation Lab։
+
+# XVIII. DESIGN, GRAPHICS ԵՎ DIGITAL CREATION
+
+Ստեղծիր դիզայնի և թվային ստեղծագործության կենտրոն։
+
+Բաժիններ՝
+
+- UI/UX Design։
+- Wireframing։
+- Prototyping։
+- Design Systems։
+- Color Theory։
+- Typography։
+- SVG Design։
+- Vector Graphics։
+- CSS Art։
+- Canvas Drawing։
+- 2D Graphics։
+- 3D Graphics։
+- Web Animation։
+- Icon Design։
+- Logo Design։
+- Diagram Design։
+- Presentation Design։
+- Documentation Design։
+
+Ավելացրու՝
+- Color Palette Generator։
+- Gradient Generator։
+- SVG Editor։
+- Icon Builder։
+- CSS Gradient Studio։
+- Box Shadow Generator։
+- Border Radius Tool։
+- Typography Preview։
+- Layout Designer։
+- Wireframe Builder։
+- Flowchart Builder։
+- UML Designer։
+- ER Diagram Designer։
+- Sequence Diagram Designer։
+- Architecture Diagram Designer։
+- Mermaid Editor։
+- Markdown Editor։
+- LaTeX Editor։
+- Presentation Outline Builder։
+
+# XIX. DOCUMENTS, TEXT ԵՎ FILE TOOLS
+
+Ստեղծիր փաստաթղթերի և ֆայլերի աշխատանքի կենտրոն։
+
+Ավելացրու՝
+- Markdown Editor։
+- Rich Text Editor։
+- HTML Editor։
+- JSON Editor։
+- XML Editor։
+- CSV Editor։
+- TSV Editor։
+- YAML Editor։
+- TOML Editor։
+- PDF Viewer։
+- PDF Metadata Inspector։
+- Text Diff։
+- File Comparison։
+- File Hash Calculator։
+- File Converter՝ աջակցվող ձևաչափերով։
+- ZIP Manager։
+- Base64 Tools։
+- Encoding Tools։
+- Text Statistics։
+- Regex Tester։
+- Document Templates։
+- Technical Documentation Builder։
+- README Generator։
+- Changelog Generator։
+- License Selector։
+- API Documentation Builder։
+
+Ֆայլերի մշակումը կատարիր հնարավորության դեպքում տեղային բրաուզերում։ Մեծ ֆայլերի համար ցուցադրիր սահմանափակումները և հիշողության օգտագործումը։
+
+# XX. GIT, VERSION CONTROL ԵՎ OPEN SOURCE
+
+Զարգացրու գործող Git հնարավորությունները և ստեղծիր իրական Git աշխատանքային կենտրոն։
+
+Ավելացրու՝
+- Git Repository Browser։
+- Git Init։
+- Git Status։
+- Git Add։
+- Git Commit։
+- Git Branch։
+- Git Merge։
+- Git Diff։
+- Git Log։
+- Git Stash։
+- Git Tag։
+- Git Reset։
+- Git Revert։
+- Git Cherry-pick։
+- Git Ignore Generator։
+- Git Conflict Resolver։
+- Commit Graph։
+- Branch Graph։
+- File History։
+- Pull Request Learning Lab։
+- Code Review Workspace։
+
+Կարևոր է՝ տեղային snapshot համակարգը մի ներկայացրու որպես լիարժեք Git։
+
+Օգտագործիր հասանելի իրական Git/WASM լուծում, օրինակ՝ isomorphic-git, եթե այն համապատասխանում է պահանջներին։
+
+GitHub-ի համար ավելացրու՝
+- Repository Connection։
+- Repository Browser։
+- Issue Viewer։
+- Pull Request Viewer։
+- Commit Viewer։
+- README Preview։
+- GitHub Actions Viewer։
+- Release Viewer։
+- Repository Import/Export։
+- GitHub Pages Deployment Guide։
+- GitHub API Integration։
+
+GitHub API-ի օգտագործումը թող լինի օգտատիրոջ թույլտվությամբ և իր token-ով, եթե պահանջվում է։
+
+# XXI. TESTING AND QUALITY ASSURANCE CENTER
+
+Ստեղծիր մասնագիտական թեստավորման կենտրոն։
+
+Ավելացրու՝
+
+- Unit Testing։
+- Integration Testing։
+- End-to-End Testing։
+- Component Testing։
+- API Testing։
+- UI Testing։
+- Accessibility Testing։
+- Performance Testing։
+- Load Testing։
+- Security Testing։
+- Regression Testing։
+- Snapshot Testing։
+- Visual Regression։
+- Cross-Browser Testing։
+- Code Coverage։
+- Test Report Generator։
+- Bug Report Builder։
+- Test Case Manager։
+- Mock Data Generator։
+- Test Data Builder։
+
+Աջակցիր համապատասխան գործիքներին՝
+- Vitest։
+- Jest։
+- Playwright։
+- Cypress։
+- Testing Library։
+- Pytest։
+- JUnit։
+- Go Test։
+- Rust Test։
+- PHPUnit։
+
+Անհրաժեշտության դեպքում իրական կատարումը թող կատարվի օգտատիրոջ տեղային runtime-ում կամ իր ընտրած արտաքին միջավայրում։
+
+# XXII. COMPILER, LANGUAGE DESIGN ԵՎ SOFTWARE ENGINEERING RESEARCH
+
+Ստեղծիր հետազոտական լաբորատորիա՝
+
+- Compiler Builder։
+- Lexer Generator։
+- Parser Visualizer։
+- AST Explorer։
+- AST Editor։
+- Bytecode Viewer։
+- Assembly Explorer։
+- Interpreter Playground։
+- Language Designer։
+- Grammar Editor։
+- Regex-to-Automata Visualizer։
+- Type System Explorer։
+- Static Analysis Playground։
+- Memory Management Simulator։
+- Garbage Collection Visualizer։
+- Concurrency Playground։
+- Threading Visualizer։
+- Distributed Systems Simulator։
+- Consensus Algorithm Visualizer։
+- CRDT Playground։
+- Merkle Tree Visualizer։
+- Cryptographic Protocol Learning Lab։
+
+Այս բաժինը պետք է թույլ տա ուսումնասիրել, թե ինչպես են ստեղծվում ծրագրավորման լեզուները, կոմպիլյատորները, օպերացիոն համակարգերը և բաշխված համակարգերը։
+
+# XXIII. LEARNING CENTER — ԱՄԲՈՂՋԱԿԱՆ ՈՒՍՈՒՑՈՒՄ
+
+Զարգացրու գործող Learning Center-ը։
+
+Այն պետք է լինի ծրագրավորման և համակարգչային գիտությունների ամբողջական ուսումնական համակարգ։
+
+Յուրաքանչյուր դասընթաց պետք է ունենա՝
+
+1. Ներածություն։
+2. Նպատակներ։
+3. Տեսական նյութ։
+4. Օրինակներ։
+5. Կոդի խմբագրիչ։
+6. Գործնական աշխատանք։
+7. Ինքնաստուգում։
+8. Թեստեր։
+9. Փոքր նախագիծ։
+10. Ավարտական նախագիծ։
+11. Առաջընթացի գրանցում։
+12. Հաջորդ դասի առաջարկ։
+
+Ստեղծիր ուսուցման մակարդակներ՝
+
+- Absolute Beginner։
+- Beginner։
+- Elementary։
+- Intermediate։
+- Advanced։
+- Professional։
+- Expert։
+- Research Level։
+
+Ավելացրու անհատական ուսուցման ուղիներ՝
+
+- Frontend Developer։
+- Backend Developer։
+- Full Stack Developer։
+- Software Engineer։
+- Systems Programmer։
+- Python Developer։
+- Java Developer։
+- C/C++ Developer։
+- Rust Developer։
+- Mobile Developer։
+- Game Developer։
+- AI Engineer։
+- Machine Learning Engineer։
+- Data Scientist։
+- Data Engineer։
+- Cybersecurity Engineer։
+- DevOps Engineer։
+- Cloud Engineer։
+- Database Engineer։
+- Embedded Engineer։
+- Robotics Engineer։
+- UI/UX Engineer։
+- Blockchain Developer։
+- Compiler Engineer։
+- Computer Science Researcher։
+
+Յուրաքանչյուր ուղու համար ստեղծիր իրական ուսումնական քարտեզ՝ գիտելիքների նախապայմաններով, գործնական նախագծերով և չափելի արդյունքներով։
+
+Ավելացրու՝
+- Daily Challenges։
+- Weekly Projects։
+- Coding Quests։
+- Algorithm Challenges։
+- Competitive Programming։
+- Mock Interviews։
+- Technical Interviews։
+- Knowledge Tests։
+- Progress Analytics։
+- Personal Learning Plan։
+- Learning Streak։
+- Skill Matrix։
+- Portfolio Projects։
+
+Մի ստեղծիր կեղծ հավաստագրեր։ Ավարտական վկայականները պետք է ունենան հստակ չափանիշներ և ստուգելի արդյունքներ։
+
+# XXIV. BOOKS, DOCUMENTATION ԵՎ KNOWLEDGE CENTER
+
+Զարգացրու Books Library-ն։
+
+Ստեղծիր մեկ միասնական գիտելիքների կենտրոն՝
+
+- Programming Documentation։
+- Language References։
+- Framework Documentation։
+- API References։
+- Computer Science Books։
+- Tutorials։
+- Research Papers։
+- Technical Articles։
+- Standards։
+- RFC Library։
+- Architecture Guides։
+- Open Source Guides։
+- Design Patterns։
+- Algorithms Library։
+- Code Examples Library։
+- Project Templates Library։
+
+Ավելացրու՝
+- Գիրք որոնելու հնարավորություն։
+- Նյութերի խմբավորում։
+- Էջանշումներ։
+- Նշումներ։
+- Տեղային ընթերցման առաջընթաց։
+- Անհատական գրադարան։
+- Markdown նյութերի ներմուծում։
+- PDF նյութերի դիտում։
+- Արտաքին փաստաթղթերի հղումներ։
+
+Օգտագործիր բաց և օրինական աղբյուրներ։ Հարգիր հեղինակային իրավունքները։ Մի պատճենիր ամբողջական վճարովի գրքեր։
+
+# XXV. TEAM COLLABORATION STUDIO
+
+Զարգացրու գործող P2P Collaboration Studio-ն։
+
+Ավելացրու՝
+
+- Shared Workspace։
+- Shared Code Editor։
+- Collaborative Notes։
+- Team Tasks։
+- Kanban Board։
+- Project Roadmap։
+- Shared Whiteboard։
+- Code Review։
+- Discussion Threads։
+- Team Polls։
+- File Sharing։
+- Peer Programming։
+- Pair Programming։
+- Shared Learning Sessions։
+- Project Roles։
+- Activity Timeline։
+
+Օգտագործիր WebRTC և BroadcastChannel, երբ հնարավոր է։
+
+Հստակ տարանջատիր իրական կապը ցուցադրական սիմուլյացիայից։
+
+WebRTC-ի համար կարող են պահանջվել signaling և STUN/TURN ծառայություններ։ Մի ներկայացրու բոլոր ցանցային պայմաններում կապը որպես երաշխավորված։
+
+Ավելացրու արտաքին signaling ծառայություն միացնելու հնարավորություն, բայց մի ստեղծիր պարտադիր Cloudflare Worker։
+
+# XXVI. EXTENSIONS, PLUGINS ԵՎ MARKETPLACE
+
+Ստեղծիր Proschool Extensions համակարգ։
+
+Օգտատերերը պետք է կարողանան ընդլայնել իրենց միջավայրը։
+
+Ավելացրու՝
+- Extensions Marketplace։
+- Themes Marketplace։
+- IDE Extensions։
+- Language Extensions։
+- Formatter Extensions։
+- Linter Extensions։
+- Snippet Packs։
+- Framework Templates։
+- UI Components։
+- Learning Modules։
+- Tool Extensions։
+- AI Provider Connectors։
+- MCP Connectors։
+- Custom Workflows։
+
+Ստեղծիր Extension Manifest ձևաչափ։
+
+Յուրաքանչյուր ընդլայնում պետք է հայտարարի՝
+- Անուն։
+- Տարբերակ։
+- Հեղինակ։
+- Նկարագրություն։
+- Թույլտվություններ։
+- Կախվածություններ։
+- Աջակցվող Proschool տարբերակ։
+- Տեղադրման հրահանգ։
+- Հեռացման հնարավորություն։
+
+Անվտանգության համար ընդլայնումները մեկուսացրու։ Մի թույլատրիր անսահմանափակ մուտք դեպի ֆայլեր կամ ցանց՝ առանց օգտատիրոջ թույլտվության։
+
+# XXVII. MCP AND EXTERNAL TOOL INTEGRATION
+
+Զարգացրու MCP Studio-ն։
+
+Աջակցիր՝
+- MCP Configuration Manager։
+- MCP Server Profiles։
+- MCP Tool Explorer։
+- MCP Resource Explorer։
+- MCP Prompt Explorer։
+- Connection Tester։
+- JSON-RPC Inspector։
+- Tool Permission Manager։
+- MCP Documentation։
+- Custom MCP Configuration Export։
+
+Ավելացրու ինտեգրացիաների կատալոգ՝
+
+- GitHub։
+- GitLab։
+- Google Drive։
+- Notion։
+- Local Files։
+- VS Code։
+- Cursor։
+- Claude։
+- Gemini։
+- ChatGPT։
+- Database Connectors։
+- API Connectors։
+- Local Development Tools։
+
+Կարևոր է՝ բրաուզերային ստատիկ կայքը չի կարող ինքնուրույն գործարկել կամ միանալ բոլոր տեղային MCP սերվերներին։ Այդ հնարավորությունների համար տրամադրիր օգտատիրոջ տեղային կապակցիչ կամ համապատասխան արտաքին գործիք։
+
+# XXVIII. PROJECT GENERATOR
+
+Ստեղծիր Project Generator՝
+
+Օգտատերը ընտրում է՝
+- Ծրագրի տեսակը։
+- Լեզուն։
+- Framework-ը։
+- Database-ը։
+- UI ոճը։
+- Կառուցվածքը։
+- Նպատակը։
+
+Համակարգը ստեղծում է՝
+- Project Structure։
+- Ֆայլեր։
+- Կոդի հիմք։
+- README։
+- Package Configuration։
+- Environment Example։
+- Tests։
+- Documentation։
+- Deployment Instructions։
+
+Ավելացրու նախագծերի մեծ կատալոգ՝
+
+- Personal Website։
+- Portfolio։
+- Blog։
+- E-commerce։
+- Dashboard։
+- Admin Panel։
+- REST API։
+- GraphQL API։
+- Chat Application։
+- Forum։
+- Task Manager։
+- Learning Platform։
+- File Manager։
+- Documentation Website։
+- Data Visualization App։
+- AI Chat Interface։
+- Game։
+- Mobile PWA։
+- Database Management Tool։
+- Developer Utility։
+- Browser Extension։
+
+Յուրաքանչյուր նախագիծ պետք է հնարավոր լինի ներմուծել IDE և շարունակել խմբագրել։
+
+# XXIX. TOOLBOX — ՀԱՄԱՀԱՎԱՔ ԳՈՐԾԻՔՆԵՐ
+
+Զարգացրու Tools Hub-ը։
+
+Ստեղծիր գործիքների հստակ կատեգորիաներ։
+
+Text:
+- Text Formatter։
+- Text Diff։
+- Word Counter։
+- Character Counter։
+- Case Converter։
+- Markdown Formatter։
+- Lorem Ipsum։
+- Text Encoder։
+- Text Decoder։
+
+Code:
+- Code Formatter։
+- Minifier։
+- Beautifier։
+- Syntax Validator։
+- Code Diff։
+- Snippet Manager։
+- Comment Generator։
+- Regex Tester։
+- Code Complexity Estimator։
+
+Data:
+- JSON Formatter։
+- JSON Validator։
+- JSON to CSV։
+- CSV to JSON։
+- XML Formatter։
+- YAML Formatter։
+- TOML Viewer։
+- SQL Formatter։
+- Schema Validator։
+
+Network:
+- URL Parser։
+- Query String Parser։
+- HTTP Header Viewer։
+- DNS Learning Tool։
+- IP Calculator։
+- Subnet Calculator։
+- Port Reference։
+- User-Agent Parser։
+- MIME Type Lookup։
+
+Security:
+- Hash Calculator։
+- Base64 Encoder։
+- Base64 Decoder։
+- JWT Decoder։
+- UUID Generator։
+- Password Strength Estimator։
+- HMAC Playground։
+- Encryption Learning Lab։
+- Certificate Inspector։
+
+Web:
+- Color Picker։
+- Gradient Generator։
+- CSS Grid Generator։
+- Flexbox Playground։
+- Box Shadow Generator։
+- SVG Optimizer։
+- HTML Entity Encoder։
+- URL Encoder։
+- Responsive Preview։
+
+Math:
+- Scientific Calculator։
+- Matrix Calculator։
+- Equation Solver։
+- Statistics Calculator։
+- Unit Converter։
+- Number Base Converter։
+- Graph Plotter։
+
+Files:
+- File Metadata Viewer։
+- File Hash Tool։
+- ZIP Viewer։
+- CSV Viewer։
+- Markdown Viewer։
+- Image Metadata Viewer։
+- File Comparison։
+
+Բոլոր գործիքները պետք է ունենան իրական գործառույթ։ Մի ստեղծիր հարյուրավոր դատարկ գործիքային էջեր։
+
+# XXX. OFFLINE-FIRST ARCHITECTURE
+
+Proschool-ը պետք է աշխատի հնարավորինս շատ դեպքերում նաև առանց ինտերնետի։
+
+Ավելացրու՝
+- PWA։
+- Installable App։
+- Offline Shell։
+- Offline Documentation Cache։
+- Offline Learning Materials։
+- Offline Projects։
+- Offline Code Editor։
+- Offline Tools։
+- Offline Notes։
+- Offline Progress։
+- Offline Project Templates։
+- Offline SQLite։
+- Offline Python Runtime՝ եթե runtime-ը նախապես հասանելի է։
+
+Service Worker-ը թող կառավարի միայն ստատիկ ռեսուրսների և օգտատիրոջ կողմից ընտրված տվյալների քեշավորումը։
+
+Ավելացրու Storage Manager, որտեղ օգտատերը կտեսնի՝
+- Օգտագործված պահեստ։
+- Տվյալների տեսակներ։
+- Քեշի չափ։
+- Նախագծերի չափ։
+- Ներբեռնված runtime-ներ։
+- Մաքրման տարբերակներ։
+- Backup։
+- Restore։
+
+Մի ջնջիր օգտատիրոջ տվյալները ավտոմատ։
+
+# XXXI. IMPORT, EXPORT ԵՎ BACKUP
+
+Ստեղծիր միասնական տվյալների փոխադրման համակարգ։
+
+Ավելացրու՝
+- Export Project ZIP։
+- Import Project ZIP։
+- Export Workspace։
+- Import Workspace։
+- Export Settings։
+- Import Settings։
+- Export Notes։
+- Export Learning Progress։
+- Export Tool Collections։
+- Export API Collections։
+- Export Database Files։
+- Export Code Snippets։
+- Full Backup։
+- Full Restore։
+
+Ստեղծիր Proschool Workspace Format, որը կպահպանի նախագծերի կառուցվածքը և համապատասխան մետատվյալները։
+
+Backup-ը պետք է աշխատի առանց սերվերի։
+
+# XXXII. ԱՇԽԱՏԱՆՔԱՅԻՆ ԴԻԶԱՅՆ ԵՎ ՕԳՏԱԳՈՐԾՄԱՆ ՓՈՐՁ
+
+Հարթակը պետք է ունենա ժամանակակից մասնագիտական միջերես։
+
+Պահանջներ՝
+
+- Հստակ նավիգացիա։
+- Արագ որոնում։
+- Command Palette։
+- Keyboard Shortcuts։
+- Context Menus։
+- Multi-tab Workspace։
+- Resizable Panels։
+- Split View։
+- Drag and Drop։
+- Global Search։
+- Notifications։
+- Recent Items։
+- Favorites։
+- Quick Actions։
+- Breadcrumb Navigation։
+- Responsive Design։
+- Mobile Compatibility։
+- Accessibility։
+- Keyboard Navigation։
+- Screen Reader Support։
+
+Ստեղծիր միասնական Design System։
+
+Բոլոր էջերը պետք է ունենան նույն ոճը և նույն տրամաբանությունը։
+
+Ավելացրու մի քանի միջավայր՝
+
+1. Beginner Mode։
+2. Professional Mode։
+3. Research Mode։
+4. Minimal Mode։
+5. Full Workspace Mode։
+
+Beginner Mode-ը պետք է լինի պարզ, հասկանալի և ուսուցողական։
+
+Professional Mode-ը պետք է բացի IDE-ի, նախագծերի և մասնագիտական գործիքների ամբողջական հնարավորությունները։
+
+Research Mode-ը պետք է կենտրոնանա փորձարկումների, սիմուլյացիաների, տվյալների և գիտական գործիքների վրա։
+
+# XXXIII. ԱՆՀԱՏԱԿԱՆԱՑՈՒՄ
+
+Proschool-ը պետք է կարողանա հարմարվել յուրաքանչյուր օգտատիրոջ աշխատանքային ոճին։
+
+Ավելացրու՝
+- Custom Dashboard։
+- Custom Workspaces։
+- Custom Keyboard Shortcuts։
+- Custom Themes։
+- Custom Fonts։
+- Custom Editor Settings։
+- Custom Terminal Profiles։
+- Custom Toolbars։
+- Custom Learning Paths։
+- Custom Project Templates։
+- Custom Extensions։
+- Custom AI Providers։
+- Custom API Endpoints։
+- Custom Runtime Connections։
+
+Ավելացրու օգտատիրոջ Skill Profile։
+
+Այն պետք է ցույց տա՝
+- Իմացած լեզուները։
+- Իմացած տեխնոլոգիաները։
+- Ավարտած դասընթացները։
+- Կատարած նախագծերը։
+- Թույլ կողմերը։
+- Զարգացման նպատակները։
+- Հաջորդ առաջարկվող քայլերը։
+
+Մի հավաքիր ավելորդ անձնական տվյալներ։
+
+# XXXIV. ՀԱՄԱԿԱՐԳԻ ՆԵՐՔԻՆ ՃԱՐՏԱՐԱՊԵՏՈՒԹՅՈՒՆ
+
+Կառուցիր Proschool-ը մոդուլային ձևով։
+
+Առաջարկվող կառուցվածք՝
+
+src/
+  app/
+  core/
+  workspace/
+  projects/
+  filesystem/
+  editor/
+  terminal/
+  runtimes/
+  learning/
+  ai/
+  frontend/
+  backend/
+  mobile/
+  game-dev/
+  databases/
+  api/
+  testing/
+  security/
+  devops/
+  systems/
+  hardware/
+  mathematics/
+  physics/
+  design/
+  documents/
+  git/
+  collaboration/
+  extensions/
+  mcp/
+  research/
+  tools/
+  books/
+  profile/
+  settings/
+  shared/
+  components/
+  hooks/
+  services/
+  storage/
+  workers/
+  utils/
+  data/
+
+Մի տեղափոխիր գործող ֆայլերը կույր ձևով։ Նախ ուսումնասիրիր դրանց կախվածությունները և կազմիր անվտանգ միգրացիայի պլան։
+
+Ստեղծիր ընդհանուր ծառայություններ՝
+- WorkspaceService։
+- ProjectService։
+- FileSystemService։
+- StorageService։
+- RuntimeService։
+- EditorService։
+- GitService։
+- LearningService։
+- ToolRegistry։
+- ExtensionRegistry։
+- AIProviderRegistry։
+- NotificationService։
+- ImportExportService։
+- PermissionService։
+
+Գործիքների կատալոգը պետք է լինի տվյալահեն։ Յուրաքանչյուր գործիքի համար պահիր՝
+- ID։
+- Անուն։
+- Կատեգորիա։
+- Նկարագրություն։
+- Գործառույթներ։
+- Աջակցվող միջավայր։
+- Պահանջվող թույլտվություններ։
+- Կարգավիճակ։
+- Օգտագործման ուղեցույց։
+
+# XXXV. ԱՆՎՏԱՆԳՈՒԹՅՈՒՆ ԵՎ ԳԱՂՏՆԻՈՒԹՅՈՒՆ
+
+Հիմնական սկզբունքը՝ օգտատիրոջ տվյալները պատկանում են օգտատիրոջը։
+
+Ավելացրու՝
+- Local Data First։
+- Explicit Permissions։
+- Secure Sandbox։
+- CSP։
+- Input Validation։
+- Output Encoding։
+- Safe File Handling։
+- API Key Warnings։
+- Dependency Audit։
+- Secure Defaults։
+- Clear Data Controls։
+- Backup and Restore։
+- Privacy Information։
+
+Մի կատարիր արտաքին գործողություններ առանց օգտատիրոջ հաստատման։
+
+Մի ուղարկիր ֆայլերը կամ նախագծերը արտաքին AI ծառայության, եթե օգտատերը չի ընտրել համապատասխան մատակարար և չի հաստատել փոխանցումը։
+
+# XXXVI. ԱՐՏԱՔԻՆ ԾԱՌԱՅՈՒԹՅՈՒՆՆԵՐԻ ՄԻԱՑՈՒՄ
+
+Proschool-ը պետք է կարողանա միանալ օգտատիրոջ ընտրած ծառայություններին։
+
+Ստեղծիր External Connections Center։
+
+Աջակցիր՝
+- GitHub։
+- GitLab։
+- Google Drive։
+- Dropbox։
+- OneDrive։
+- Hugging Face։
+- Codeberg։
+- Supabase։
+- Neon։
+- MongoDB Atlas։
+- PostgreSQL։
+- MySQL։
+- SQLite։
+- Ollama։
+- Gemini API։
+- OpenAI-compatible APIs։
+- Localhost Runtime։
+- External MCP Servers։
+
+Յուրաքանչյուր կապակցում պետք է լինի ընտրովի։
+
+Օգտատերը կարող է ընդհանրապես չմիացնել արտաքին ծառայություններ և օգտագործել տեղային հնարավորությունները։
+
+Արտաքին ծառայության միացումը պետք է հստակ բացատրի՝ ինչ տվյալներ են փոխանցվում, ինչ թույլտվություն է պահանջվում և ինչ սահմանափակումներ կան։
+
+# XXXVII. ՈՐԱԿԻ ՎԵՐԱՀՍԿՈՒՄ ԵՎ ԹԵՍՏԱՎՈՐՈՒՄ
+
+Յուրաքանչյուր նոր հնարավորության համար կատարիր՝
+
+1. TypeScript type checking։
+2. Build validation։
+3. Runtime testing։
+4. UI testing։
+5. Error handling testing։
+6. Responsive testing։
+7. Accessibility testing։
+8. Storage testing։
+9. Import/export testing։
+10. Browser compatibility testing։
+
+Ստեղծիր միասնական Health Dashboard, որը ցույց կտա՝
+- Որ գործիքներն են աշխատում։
+- Որ գործիքներն ունեն սահմանափակումներ։
+- Որ գործիքներն են սխալվում։
+- Որ runtime-ներն են հասանելի։
+- Որ ֆունկցիաներն են պահանջում արտաքին ծառայություն։
+- Որ գործիքներն են դեռ մշակման փուլում։
+
+Մի թաքցրու սխալները։
+
+Մի հայտարարիր ավարտված այն գործառույթը, որը չի աշխատում։
+
+# XXXVIII. ԶԱՐԳԱՑՄԱՆ ՓՈՒԼԵՐ
+
+Մի փորձիր ամբողջ հսկայական համակարգը կառուցել մեկ փոփոխությամբ։
+
+Աշխատիր հետևյալ հերթականությամբ։
+
+PHASE 1 — CORE FOUNDATION
+- Գործող նախագծի ամբողջական ուսումնասիրություն։
+- Կոդի կառուցվածքի քարտեզ։
+- Design System։
+- Workspace։
+- Local Storage Architecture։
+- Project Manager։
+- File Manager։
+- Import/Export։
+- Global Search։
+- Command Palette։
+
+PHASE 2 — PROFESSIONAL IDE
+- Monaco/CodeMirror։
+- Multi-file Projects։
+- Editor Tabs։
+- Live Preview։
+- Browser Runtimes։
+- Python WASM։
+- SQLite WASM։
+- WebAssembly Support։
+- Terminal Improvements։
+- Formatter/Linter։
+- Diagnostics։
+
+PHASE 3 — SOFTWARE ENGINEERING
+- Git։
+- GitHub Integration։
+- API Studio։
+- Database Studio։
+- Testing Center։
+- Project Generator։
+- Documentation Tools։
+
+PHASE 4 — LEARNING
+- Learning Paths։
+- Course Engine։
+- Challenges։
+- Algorithms։
+- Skill Profile։
+- Progress Analytics։
+- Practical Projects։
+- Interview Preparation։
+
+PHASE 5 — SPECIALIZED CENTERS
+- Frontend։
+- Backend։
+- Mobile։
+- Game Development։
+- AI/ML։
+- Data Science։
+- Cybersecurity։
+- DevOps։
+- Systems։
+- Hardware։
+- Mathematics։
+- Physics։
+- Design։
+
+PHASE 6 — AI AND AUTOMATION
+- AI Provider System։
+- Project Context։
+- Code Assistant։
+- Debug Assistant։
+- Review Assistant։
+- Test Generator։
+- Architecture Assistant։
+- MCP Integration։
+
+PHASE 7 — COLLABORATION AND EXTENSIONS
+- P2P Collaboration։
+- Extensions։
+- Marketplace։
+- Shared Workspaces։
+- External Connections։
+
+PHASE 8 — OFFLINE AND OPTIMIZATION
+- PWA։
+- Offline Learning։
+- Offline Projects։
+- Runtime Caching։
+- Storage Manager։
+- Performance Optimization։
+- Browser Compatibility։
+
+Յուրաքանչյուր փուլից հետո ստուգիր ամբողջ նախագիծը և պահպանիր արդեն աշխատող հնարավորությունները։
+
+# XXXIX. ՎԵՐՋՆԱԿԱՆ ՊԱՀԱՆՋՆԵՐ
+
+Proschool-ը պետք է լինի՝
+
+- Free-first։
+- No-card։
+- Static-hosting-compatible։
+- Worker-free։
+- Local-first։
+- Offline-capable։
+- Modular։
+- Extensible։
+- Personalized։
+- Multilingual։
+- Accessible։
+- Responsive։
+- Professional։
+- Beginner-friendly։
+- Secure։
+- Open-source-friendly։
+
+Հիմնական լեզուների աջակցությունը պետք է լինի բազմալեզու։ Ավելացրու հայերեն և անգլերեն ամբողջական ինտերֆեյսներ, իսկ հետագայում՝ այլ լեզուներ։
+
+Բոլոր հիմնական գործառույթների համար ստեղծիր հստակ փաստաթղթեր։
+
+# XL. ԱՇԽԱՏԱՆՔԻ ԿԱՐԳ
+
+Մինչև կոդ գրելը՝
+
+1. Ուսումնասիրիր repository-ի բոլոր հիմնական ֆայլերը։
+2. Ուսումնասիրիր գործող բաղադրիչները։
+3. Կազմիր գործող ֆունկցիաների ցանկ։
+4. Նշիր, թե ինչն է իրականում աշխատում։
+5. Նշիր, թե ինչն է սիմուլյացիա։
+6. Կազմիր զարգացման պլան։
+7. Որոշիր՝ որ փոփոխությունները կարելի է կատարել առանց Workers-ի։
+8. Սկսիր ամենաօգտակար և հիմնարար փոփոխություններից։
+
+Մի սահմանափակվիր միայն առաջարկություններ գրելով։ Իրականացրու փոփոխությունները նախագծում՝ փուլ առ փուլ։
+
+Յուրաքանչյուր փուլում՝
+- Փոփոխիր իրական կոդը։
+- Մի ջնջիր գործող հնարավորությունները։
+- Ավելացրու անհրաժեշտ բաղադրիչները։
+- Ավելացրու փաստաթղթեր։
+- Ավելացրու թեստեր։
+- Ստուգիր build-ը։
+- Ստուգիր բոլոր հիմնական էջերը։
+- Ստուգիր սխալները։
+- Նշիր կատարված և չկատարված աշխատանքը։
+
+Եթե որևէ գործառույթ հնարավոր չէ իրականացնել միայն ստատիկ հոսթինգով, մի ստեղծիր կեղծ լուծում։ Ստեղծիր տեղային կամ արտաքին կապակցման տարբերակ և բացատրիր սահմանափակումը։
+
+Ամենակարևոր սկզբունքը՝ Proschool-ը պետք է լինի մեկ միասնական միջավայր, որտեղ սովորելը, ծրագրավորելը, նախագծելը, փորձարկելը, հետազոտելը և մասնագիտական աշխատանք կատարելը կապված են իրար։
+
+Վերջնական նպատակն է ստեղծել ոչ թե հերթական ծրագրավորման ուսուցման կայք, այլ համընդհանուր թվային աշխատավայր ծրագրավորողների, ինժեներների, հետազոտողների, ուսանողների և տեխնոլոգիաներով զբաղվող մարդկանց համար։
+
+**Մի ոչնչացրու եղածը։ Մի ստեղծիր դատարկ ցուցադրական բաժիններ։ Մի օգտագործիր Cloudflare Workers։ Զարգացրու գործող Proschool-ը՝ իրական, աշխատող և երկարաժամկետ ընդլայնվող համակարգի։**
