@@ -192,6 +192,7 @@ export function McpStudio({ locale = 'en' }: McpStudioProps) {
     setRpcMethod('tools/call');
     const samples: Record<string, Record<string, unknown>> = {
       proschool_search_catalog: { query: 'rust', limit: 5 },
+      proschool_search_sources: { provider: 'openlibrary', query: 'operating systems', limit: 5 },
       proschool_get_curriculum: { languageId: 'python', stepNumber: 3 },
       proschool_execute_code: { languageId: 'python', code: 'total = 0\nfor i in range(1, 5):\n  total += i\nprint("Sum:", total)' },
       proschool_ide_diagnostics: { fileName: 'src/app.js', content: 'const el = document.getElementById("x");\neval("1+1");' },
