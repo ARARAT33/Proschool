@@ -52,10 +52,10 @@ async function processMcpPayload(
     const responses = [];
     for (const item of payload) {
       if (isMcpNotification(item)) {
-        await handleMcpJsonRpc(item);
+        await handleMcpJsonRpc(item, { allowCodeExecution: false });
         continue;
       }
-      responses.push(await handleMcpJsonRpc(item));
+      responses.push(await handleMcpJsonRpc(item, { allowCodeExecution: false }));
     }
     if (responses.length === 0) {
       return { isAllNotifications: true, responseBody: null };
@@ -64,11 +64,11 @@ async function processMcpPayload(
   }
 
   if (isMcpNotification(payload)) {
-    await handleMcpJsonRpc(payload as Parameters<typeof handleMcpJsonRpc>[0]);
+    await handleMcpJsonRpc(payload as Parameters<typeof handleMcpJsonRpc>[0], { allowCodeExecution: false });
     return { isAllNotifications: true, responseBody: null };
   }
 
-  const singleRes = await handleMcpJsonRpc(payload as Parameters<typeof handleMcpJsonRpc>[0]);
+  const singleRes = await handleMcpJsonRpc(payload as Parameters<typeof handleMcpJsonRpc>[0], { allowCodeExecution: false });
   return { isAllNotifications: false, responseBody: singleRes };
 }
 
