@@ -45,6 +45,7 @@ export async function translateWithMyMemory(
   onProgress?: (completed: number, total: number) => void
 ): Promise<TranslationResult> {
   if (!text.trim()) throw new Error('Enter text to translate.');
+  if (text.length > 5000) throw new Error('A single translation request is limited to 5,000 characters. Split larger documents into smaller sections.');
   if (!sourceLanguage || !targetLanguage || sourceLanguage === targetLanguage) {
     throw new Error('Choose two different languages.');
   }
