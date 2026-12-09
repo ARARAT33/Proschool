@@ -353,7 +353,7 @@ const MENU_GROUPS: { group: string; section: EcosystemMenuItem['section']; subTa
     ],
   },
   {
-    group: 'Academy & Curricula (1,020+ Languages)',
+    group: 'Academy & Curricula',
     section: 'learn',
     badge: '10K+',
     items: [
@@ -412,23 +412,23 @@ const MENU_GROUPS: { group: string; section: EcosystemMenuItem['section']; subTa
     ],
   },
   {
-    group: '4.45B+ Blueprints, Git DAG & QA Harness',
+    group: 'Project Blueprints, Git DAG & QA Harness',
     section: 'ecosystem',
     subTab: 'git-templates',
-    badge: '4.45B',
+    badge: 'GIT',
     items: [
-      '4.45B+ Combinatorial Blueprint Synth', 'Multi-File Scaffold Generator (32 Langs)', 'Zero-Server Deployment Matrix',
+      'Combinatorial Blueprint Synth', 'Multi-File Scaffold Generator (32 Langs)', 'Zero-Server Deployment Matrix',
       'Interactive Git DAG Graph Simulator', '24 Production Project Scaffolds', 'Deterministic Static Analyzer (8 Modes)',
       'In-Browser Unit Assertion Runner', 'Plugin & Extension Registry', 'Custom Language Registration',
       'Can I Use Web Compat Matrix', 'Bilingual Technical Glossary', 'Platform Architecture Roadmap',
     ],
   },
   {
-    group: '1.24B+ Tool Matrix, Utilities & AppSec',
+    group: 'Developer Utilities & AppSec',
     section: 'tools',
-    badge: '1.24B',
+    badge: 'TOOLS',
     items: [
-      '1.24B+ Parametric Kernel Synthesizer', 'SQL Formatter & Syntax Linter', 'JSON Formatter, TypeScript & CSV',
+      'Parametric Kernel Synthesizer', 'SQL Formatter & Syntax Linter', 'JSON Formatter, TypeScript & CSV',
       'YAML <-> JSON & XML Validator', 'HTML -> React JSX & CSS -> SCSS', 'Static SAST Security Scanner',
       'Cyclomatic Complexity Analyzer', 'CSS Grid & Flexbox Layout Builder', 'Base64, Hex, Binary, Morse Encoders',
       'SHA-256 / SHA-512 / CRC32 Digests', 'JWT Claim & Expiration Inspector', 'IPv4 CIDR Subnet Calculator',
@@ -533,7 +533,7 @@ export const ECOSYSTEM_MENUS: EcosystemMenuItem[] = MENU_GROUPS.flatMap((grp, gi
 );
 
 export const PLATFORM_ROADMAP = [
-  { phase: 'Phase 1 · Complete', title: '1,020+ Languages & 100,061+ Deterministic Tools', desc: 'Step-by-step zero-to-production curricula, interactive sandbox execution, and cryptographically sealed certificates.' },
+  { phase: 'Phase 1 · Available', title: 'Programming Language Tracks & Browser Utilities', desc: 'Step-by-step lessons, interactive sandbox exercises, and locally stored learning progress.' },
   { phase: 'Phase 2 · Complete', title: 'AweUI 1.0 & Sandboxed Full-Site Embed Engine', desc: 'Zero-runtime Bootstrap-alternative CSS design system with 55+ accessible components and embeddable sandbox studio.' },
   { phase: 'Phase 3 · Active', title: 'Self-Extending Engineering Studios & Labs', desc: 'Visual Block Builder, ER/SQL Designer, Git DAG Simulator, API Studio, PRO-8 ISA CPU, and in-browser assertion runner.' },
   { phase: 'Phase 4 · Planned', title: 'Cloud Sync & Multi-Tenant WebContainers', desc: 'Optional backend sync, collaborative workspaces, and full server-side container compilation.' },
