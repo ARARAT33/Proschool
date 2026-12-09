@@ -152,7 +152,7 @@ async function startServer() {
         id: 1,
         method: queryMethod,
         params: {},
-      });
+      }, { allowCodeExecution: false });
       res.json(result);
       return;
     }
