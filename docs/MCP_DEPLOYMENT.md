@@ -38,3 +38,29 @@ GitHub Pages, ordinary static hosting, and the current AI Studio static deployme
 The public HTTP endpoint intentionally omits `proschool_execute_code` from `tools/list`. That code runner remains available only in the browser IDE, where execution stays on the user's device. Do not expose `new Function`-based browser execution in a Node.js server process.
 
 The endpoint exposes the tools already registered in `src/utils/mcpEngine.ts`. Code execution capabilities must remain sandboxed; do not expose arbitrary host shell execution through a public unauthenticated endpoint. Add authentication and per-user quotas before adding tools that access private files, networks, accounts, or external write operations.
+
+
+## Local MCP without an HTTP server
+
+If you do not want hosting, a remote server, a Worker, a domain, or cloud deployment, use the stdio transport on the computer where PROSCHOOL is installed:
+
+```bash
+npm install
+npm run mcp:stdio
+```
+
+Configure a local MCP client to launch the repository command. Example configuration (replace the path with the actual repository folder):
+
+```json
+{
+  "mcpServers": {
+    "proschool": {
+      "command": "npm",
+      "args": ["run", "mcp:stdio"],
+      "cwd": "C:\\Users\\YOUR_USER\\Proschool"
+    }
+  }
+}
+```
+
+The stdio transport reads one JSON-RPC message per line and writes protocol responses to stdout. Diagnostic messages must go to stderr. The local transport exposes the same safe tools as the remote HTTP endpoint; server-side code execution remains disabled. This option does not make MCP remotely accessible over the internet.
