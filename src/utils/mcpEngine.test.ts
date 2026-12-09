@@ -57,3 +57,13 @@ test('notifications are identified without treating ordinary requests as notific
   assert.equal(isMcpNotification({ jsonrpc: '2.0', method: 'notifications/initialized' }), true);
   assert.equal(isMcpNotification({ jsonrpc: '2.0', id: 7, method: 'tools/list' }), false);
 });
+
+test('remote MCP policy blocks server-side code execution', async () => {
+  const response = await handleMcpJsonRpc({
+    jsonrpc: '2.0',
+    id: 9,
+    method: 'tools/call',
+    params: { name: 'proschool_execute_code', arguments: { languageId: 'javascript', code: 'console.log("no")' } },
+  }, { allowCodeExecution: false });
+  assert.match(response.error?.message ?? '', /Remote code execution is disabled/);
+});
