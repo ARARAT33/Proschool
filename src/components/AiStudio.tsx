@@ -193,8 +193,8 @@ export function AiStudio({
           provider: parsed.provider ?? defMeta.id,
           endpoint: parsed.endpoint ?? defMeta.defaultEndpoint,
           model: parsed.model ?? defMeta.defaultModel,
-          apiKey: parsed.apiKey ?? '',
-          persistKeyInLocalStorage: parsed.persistKeyInLocalStorage ?? false,
+          apiKey: '',
+          persistKeyInLocalStorage: false,
         };
       }
     } catch {
@@ -211,6 +211,9 @@ export function AiStudio({
   const [byokRoleId, setByokRoleId] = useState(AI_SPECIALIST_ROLES[0].id);
   const [byokMode, setByokMode] = useState<AiEngineeringMode>('security-audit');
   const [byokPrompt, setByokPrompt] = useState('Audit this file for security anti-patterns and propose minimal improvements.');
+  const [personalInstructions, setPersonalInstructions] = useState(() => {
+    try { return localStorage.getItem('proschool_ai_personal_instructions') ?? 'Explain in Armenian when the user writes Armenian. Be precise, practical, and beginner-friendly when teaching. Preserve existing project features; prefer free, no-card, static-first solutions. State limitations honestly and never invent completed work.'; } catch { return 'Explain in Armenian when the user writes Armenian. Be precise, practical, and beginner-friendly when teaching. Preserve existing project features; prefer free, no-card, static-first solutions. State limitations honestly and never invent completed work.'; }
+  });
   const [selectedContextFile, setSelectedContextFile] = useState(
     activeProject?.files[0]?.path ?? 'src/app.js'
   );
@@ -233,7 +236,8 @@ export function AiStudio({
           BYOK_STORAGE_KEY,
           JSON.stringify({
             ...next,
-            apiKey: next.persistKeyInLocalStorage ? next.apiKey : '',
+            apiKey: '',
+            persistKeyInLocalStorage: false,
           })
         );
       } catch {
@@ -291,6 +295,7 @@ export function AiStudio({
       mode: byokMode,
       prompt: byokPrompt,
       projectContext: contextSnippet,
+      personalInstructions,
       activeFilePath: activeFileObj.path,
       activeFileContent: activeFileObj.content,
     });
@@ -859,7 +864,7 @@ export function AiStudio({
             </div>
 
             <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-              <strong>Key Hygiene Notice:</strong> Keys stay in browser memory by default. Only enable persistence if you trust this device. Never send secrets without checking confirmation below.
+              <strong>Privacy-first BYOK:</strong> No Proschool account or registration is required. API keys stay in memory for this tab only and are never saved to browser storage or Proschool servers. Your chosen provider receives prompts and any project snippets only after you approve sending them.
             </div>
 
             <div className="space-y-3 text-xs">
@@ -931,23 +936,27 @@ export function AiStudio({
                   </div>
                 </label>
 
-                <label className="flex cursor-pointer items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
-                  <input
-                    type="checkbox"
-                    checked={byokConfig.persistKeyInLocalStorage}
-                    onChange={(e) =>
-                      updateByokConfig((prev) => ({ ...prev, persistKeyInLocalStorage: e.target.checked }))
-                    }
-                    className="accent-emerald-600"
-                  />
-                  <span>Remember key in browser localStorage on this device</span>
-                </label>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">For security, the key is cleared when this page session ends. Provider, model, and endpoint preferences are stored without the key.</p>
               </div>
             </div>
           </div>
 
           {/* Copilot Prompt + Context + Preview & Diff Apply Column */}
           <div className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+              Personal AI instructions (saved on this device, no account)
+              <textarea
+                rows={3}
+                value={personalInstructions}
+                onChange={(e) => {
+                  setPersonalInstructions(e.target.value);
+                  try { localStorage.setItem('proschool_ai_personal_instructions', e.target.value.slice(0, 4000)); } catch { /* storage unavailable */ }
+                }}
+                maxLength={4000}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                placeholder="Language, explanation style, project rules, constraints..."
+              />
+            </label>
             <div className="grid gap-3 sm:grid-cols-3 text-xs">
               <label className="block font-medium text-slate-700 dark:text-slate-300">
                 Specialist Role ({AI_SPECIALIST_ROLES.length})
