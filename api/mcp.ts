@@ -50,7 +50,7 @@ async function processPayload(payload: unknown) {
     const responses: unknown[] = [];
     for (const item of payload) {
       if (isMcpNotification(item)) {
-        await handleMcpJsonRpc(item as Parameters<typeof handleMcpJsonRpc>[0]);
+        await handleMcpJsonRpc(item as Parameters<typeof handleMcpJsonRpc>[0], { allowCodeExecution: false });
       } else {
         responses.push(await handleMcpJsonRpc(item as Parameters<typeof handleMcpJsonRpc>[0]));
       }
@@ -59,7 +59,7 @@ async function processPayload(payload: unknown) {
   }
 
   if (isMcpNotification(payload)) {
-    await handleMcpJsonRpc(payload as Parameters<typeof handleMcpJsonRpc>[0]);
+    await handleMcpJsonRpc(payload as Parameters<typeof handleMcpJsonRpc>[0], { allowCodeExecution: false });
     return { notificationOnly: true, body: null };
   }
 
