@@ -6,6 +6,7 @@ PROSCHOOL is a browser-first software learning and engineering workspace. It com
 
 - **Learning:** catalogued programming-language tracks, lessons, exercises, and local progress.
 - **IDE and tools:** browser-side code exercises, project scaffolds, diagnostics, and developer utilities.
+- **Translation:** browser-based MyMemory translation for provider-supported language pairs, with UTF-8-safe chunking and daily quota feedback.
 - **Books and research:** in-platform engineering monographs plus searches against Open Library, Google Books, Crossref, and Wikipedia. Users can also add a custom JSON search endpoint and search supported text/code files locally.
 - **Plugins:** 30 starter declarative plugins run in the browser using an explicit operation allowlist. They cannot execute generated JavaScript, access the shell, read the filesystem, or make network requests.
 - **PWA:** installable web app with offline precaching, including the plugin registry.
