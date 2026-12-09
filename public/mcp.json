@@ -1,18 +1,13 @@
 {
   "name": "proschool-mcp",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "protocolVersion": "2025-03-26",
-  "supportedVersions": ["2025-06-18", "2025-03-26", "2024-11-05"],
-  "mode": "streamable-http-and-sse",
+  "mode": "streamable-http-requires-server-runtime",
+  "remoteHttpAvailable": false,
+  "notes": "This static manifest does not implement MCP. Deploy the repository's api/mcp.ts Node.js Function (for example on Vercel) and use the resulting /mcp endpoint for remote MCP clients.",
   "endpoints": {
     "streamableHttp": "/mcp",
-    "mcpHttp": "/mcp",
-    "mcpSse": "/mcp/sse",
-    "mcpMessages": "/mcp/messages",
-    "mcpRpc": "/mcp/rpc",
-    "openApiAction": "/mcp/openapi.json",
-    "serviceWorker": "/mcp-sw.js",
-    "queryGateway": "/?mcp_method=tools/list"
+    "discovery": "/mcp.json"
   },
   "capabilities": {
     "tools": 9,

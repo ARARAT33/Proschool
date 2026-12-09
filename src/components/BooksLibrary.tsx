@@ -21,6 +21,7 @@ import {
   searchEngineeringBooks,
 } from '../utils/booksEngine';
 import { buildWebPreviewDocument, runMultiLanguageScript } from '../utils/codeRunner';
+import { ResearchStudio } from './ResearchStudio';
 
 interface BooksLibraryProps {
   locale?: PlatformLocale;
@@ -510,6 +511,7 @@ export function BooksLibrary({ locale = 'en', initialBookId = null, onOpenInPlay
 
   return (
     <section className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6">
+      <ResearchStudio locale={locale} />
       {/* Library Hero */}
       <div className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-start justify-between gap-4">

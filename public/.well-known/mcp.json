@@ -1,11 +1,9 @@
 {
-  "mcpVersion": "2025-03-26",
+  "name": "proschool-mcp",
+  "protocolVersion": "2025-03-26",
+  "remoteHttpAvailable": false,
   "server": {
-    "name": "proschool-mcp",
-    "url": "/mcp",
-    "sseUrl": "/mcp/sse",
-    "messagesUrl": "/mcp/messages",
-    "openApiUrl": "/mcp/openapi.json",
-    "staticManifest": "/mcp.json"
-  }
+    "url": "/mcp"
+  },
+  "note": "Static hosting cannot execute MCP POST requests. Deploy api/mcp.ts on a Node.js function host to activate the remote endpoint."
 }
