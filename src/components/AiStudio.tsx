@@ -189,6 +189,14 @@ export function AiStudio({
       const raw = localStorage.getItem(BYOK_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<ByokConfigState>;
+        // Migrate older versions that may have stored a key: erase it immediately.
+        localStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify({
+          provider: parsed.provider ?? defMeta.id,
+          endpoint: parsed.endpoint ?? defMeta.defaultEndpoint,
+          model: parsed.model ?? defMeta.defaultModel,
+          apiKey: '',
+          persistKeyInLocalStorage: false,
+        }));
         return {
           provider: parsed.provider ?? defMeta.id,
           endpoint: parsed.endpoint ?? defMeta.defaultEndpoint,
