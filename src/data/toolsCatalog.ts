@@ -1,7 +1,7 @@
 import type { ToolCategoryId, ToolEngineId, ToolItem } from '../types/proschool';
 
 export const TOOL_CATEGORIES: { id: ToolCategoryId | 'all'; label: string }[] = [
-  { id: 'all', label: 'All Utilities (100,000+)' },
+  { id: 'all', label: 'All Utilities' },
   { id: 'encoding', label: 'Encoding & Formats' },
   { id: 'crypto', label: 'Cryptography & Digests' },
   { id: 'web-css', label: 'Web & CSS Generators' },
