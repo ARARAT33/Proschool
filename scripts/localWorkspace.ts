@@ -23,6 +23,10 @@ export const LOCAL_WORKSPACE_TOOL = {
 const IGNORED = new Set(['.git','node_modules','dist','.next','.turbo','coverage']);
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_WRITE_BYTES = 1024 * 1024;
+const isSensitivePath = (value: string) => {
+  const name = path.basename(value).toLocaleLowerCase();
+  return name === '.env' || name.startsWith('.env.') || /^(credentials|secrets)(\\.|$)/.test(name) || /(^id_rsa|^id_ed25519|\\.(pem|key|p12|pfx|keystore|token|secret)$)/.test(name);
+};
 
 function workspaceRoot() {
   return path.resolve(process.env.PROSCHOOL_WORKSPACE || process.cwd());
@@ -37,6 +41,7 @@ async function safePath(relativePath = '.') {
   const rel = path.relative(root, resolved);
   let cursor = root;
   for (const segment of rel.split(path.sep).filter(Boolean)) {
+    if (IGNORED.has(segment)) throw new Error('Access to dependency, build, and Git metadata folders is blocked.');
     cursor = path.join(cursor, segment);
     try {
       const stat = await fs.lstat(cursor);
@@ -86,11 +91,12 @@ export async function executeLocalWorkspaceTool(args: Record<string, unknown>) {
     const entries = await fs.readdir(directory, { withFileTypes: true });
     return {
       path: path.relative(workspaceRoot(), directory) || '.',
-      entries: entries.filter((entry) => !IGNORED.has(entry.name) && !entry.isSymbolicLink()).slice(0, limit).map((entry) => ({ name: entry.name, type: entry.isDirectory() ? 'directory' : 'file' })),
+      entries: entries.filter((entry) => !IGNORED.has(entry.name) && !entry.isSymbolicLink() && !isSensitivePath(entry.name)).slice(0, limit).map((entry) => ({ name: entry.name, type: entry.isDirectory() ? 'directory' : 'file' })),
     };
   }
   if (action === 'read_file') {
     const filePath = await safePath(String(args.path ?? ''));
+    if (isSensitivePath(filePath)) throw new Error('Reading credential and secret files is blocked.');
     const stat = await fs.stat(filePath);
     if (!stat.isFile()) throw new Error('Requested path is not a file.');
     if (stat.size > MAX_FILE_BYTES) throw new Error('File exceeds the 2 MB read limit.');
@@ -99,6 +105,7 @@ export async function executeLocalWorkspaceTool(args: Record<string, unknown>) {
   if (action === 'write_file') {
     if (args.confirmWrite !== true) throw new Error('Set confirmWrite=true to create a file.');
     const filePath = await safePath(String(args.path ?? ''));
+    if (isSensitivePath(filePath)) throw new Error('Writing credential and secret files is blocked.');
     const exists = await fs.stat(filePath).then(() => true).catch(() => false);
     if (exists && args.confirmOverwrite !== true) throw new Error('File exists. Set confirmOverwrite=true to replace it.');
     const content = String(args.content ?? '');
@@ -121,7 +128,7 @@ export async function executeLocalWorkspaceTool(args: Record<string, unknown>) {
         if (IGNORED.has(entry.name) || entry.isSymbolicLink()) continue;
         const full = path.join(directory, entry.name);
         if (entry.isDirectory()) await walk(full);
-        else if (entry.isFile()) {
+        else if (entry.isFile() && !isSensitivePath(entry.name)) {
           visited += 1;
           const stat = await fs.stat(full);
           if (stat.size > 512 * 1024) continue;
