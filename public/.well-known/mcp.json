@@ -1,0 +1,10 @@
+{
+  "mcpVersion": "2024-11-05",
+  "server": {
+    "name": "proschool-static-mcp",
+    "url": "/mcp",
+    "sseUrl": "/mcp/sse",
+    "openApiUrl": "/mcp/openapi.json",
+    "staticManifest": "/mcp.json"
+  }
+}

@@ -341,10 +341,21 @@ export const INITIAL_PLUGINS: PluginManifest[] = [
 // ---------------------------------------------------------------------------
 // 8. 120+ Categorized Ecosystem Menu Actions (Self-Extending Navigation Matrix)
 // ---------------------------------------------------------------------------
-const MENU_GROUPS: { group: string; section: EcosystemMenuItem['section']; subTab?: string; items: string[] }[] = [
+const MENU_GROUPS: { group: string; section: EcosystemMenuItem['section']; subTab?: string; badge?: string; items: string[] }[] = [
+  {
+    group: 'Zero-Server AI & Neural Studio',
+    section: 'ai',
+    badge: 'AI',
+    items: [
+      '2D Decision Boundary MLP Trainer', 'Backpropagation & Gradient Descent', 'Transformer Self-Attention Heatmap',
+      'Token Cosine Vector Similarity', 'Deterministic PyTorch Export', 'Deterministic Keras / TF Export',
+      'AI Engineering Track (0 → Pro)', 'Softmax Attention Temperature',
+    ],
+  },
   {
     group: 'Academy & Curricula (1,020+ Languages)',
     section: 'learn',
+    badge: '10K+',
     items: [
       '0-to-Pro Engineering Foundations', 'HTML5 & Semantic Accessibility', 'CSS3 Grid, Flexbox & Keyframes',
       'JavaScript ES2025 & Event Loop', 'TypeScript Strict Type Systems', 'React 19 & Component Architecture',
@@ -354,19 +365,21 @@ const MENU_GROUPS: { group: string; section: EcosystemMenuItem['section']; subTa
     ],
   },
   {
-    group: 'Code Studio & Execution IDE',
+    group: 'VS Web IDE & Execution Workspace',
     section: 'playground',
+    badge: 'IDE',
     items: [
-      'Multi-File Workspace Editor', 'Live HTML/CSS/JS Preview Pane', 'Interactive SQL Query Engine',
-      'Line-by-Line Variable Trace', 'Auto-Indent Code Formatter', 'Static Syntax Validator',
-      'Revision Diff Comparator', 'Desktop / Tablet / Mobile Viewport', 'Project JSON Export & Import',
-      'Local Snippet Scratchpad Vault',
+      'VS Explorer File & Folder Tree', 'Quick File Open (Ctrl+P)', 'Live HTML/CSS/JS Preview Pane',
+      'Interactive SQL Query Engine', 'Line-by-Line Variable Trace', 'Auto-Indent Code Formatter',
+      'Static Syntax Validator', 'Revision Diff Comparator', 'Desktop / Tablet / Mobile Viewport',
+      'Project JSON Export & Import', 'VS Status Bar (Ln / Col / UTF-8)', 'Local Snippet Scratchpad Vault',
     ],
   },
   {
     group: 'Web Design, AweUI 1.0 & Embed Vault',
     section: 'vault',
     subTab: 'site-embed',
+    badge: 'UI',
     items: [
       'Full Website Embed Constructor', 'Responsive Iframe (16:9 / 4:3 / Fullscreen)', 'Sandboxed SrcDoc HTML Injection',
       'Granular Iframe Sandbox Permissions', 'AweUI 1.0 CSS System (Bootstrap Alt)', 'AweUI 55+ Component Registry',
@@ -378,6 +391,7 @@ const MENU_GROUPS: { group: string; section: EcosystemMenuItem['section']; subTa
     group: 'Visual Website Builder & Design Tokens',
     section: 'ecosystem',
     subTab: 'builder',
+    badge: 'SITE',
     items: [
       'Visual Block Page Composer', 'Header & Navbar Block', 'Hero Banner Configurator',
       'Pricing Tier Grid Block', 'FAQ & Testimonials Section', 'Contact & Auth Form Block',
@@ -389,6 +403,7 @@ const MENU_GROUPS: { group: string; section: EcosystemMenuItem['section']; subTa
     group: 'Frameworks, Databases & API Studio',
     section: 'ecosystem',
     subTab: 'frameworks',
+    badge: 'API',
     items: [
       '18 Frontend Frameworks Comparator', '24 Backend Frameworks Comparator', 'React vs Vue vs Svelte vs Solid Matrix',
       'Express vs Fastify vs Go vs Rust Spec', '15 Database Engines Reference', 'Relational Table & ER Designer',
@@ -397,57 +412,81 @@ const MENU_GROUPS: { group: string; section: EcosystemMenuItem['section']; subTa
     ],
   },
   {
-    group: 'Git Simulator, Templates & QA Harness',
+    group: '4.45B+ Blueprints, Git DAG & QA Harness',
     section: 'ecosystem',
     subTab: 'git-templates',
+    badge: '4.45B',
     items: [
+      '4.45B+ Combinatorial Blueprint Synth', 'Multi-File Scaffold Generator (32 Langs)', 'Zero-Server Deployment Matrix',
       'Interactive Git DAG Graph Simulator', '24 Production Project Scaffolds', 'Deterministic Static Analyzer (8 Modes)',
       'In-Browser Unit Assertion Runner', 'Plugin & Extension Registry', 'Custom Language Registration',
       'Can I Use Web Compat Matrix', 'Bilingual Technical Glossary', 'Platform Architecture Roadmap',
     ],
   },
   {
-    group: 'Tools Hub (100,061+ Utilities) & AppSec',
+    group: '1.24B+ Tool Matrix, Utilities & AppSec',
     section: 'tools',
+    badge: '1.24B',
     items: [
-      'SQL Formatter & Syntax Linter', 'JSON Formatter, TypeScript & CSV', 'YAML <-> JSON & XML Validator',
-      'HTML -> React JSX & CSS -> SCSS', 'Static SAST Security Scanner', 'Cyclomatic Complexity Analyzer',
-      'CSS Grid & Flexbox Layout Builder', 'Base64, Hex, Binary, Morse Encoders', 'SHA-256 / SHA-512 / CRC32 Digests',
-      'JWT Claim & Expiration Inspector', 'IPv4 CIDR Subnet Calculator', 'Linux CHMOD Bitmask Calculator',
-      'Regex Pattern Capture Tester', 'WCAG AA/AAA Color Contrast Check', 'SVG QR & SEO Meta Builder',
-      'SQL Injection & DOM XSS Labs', 'Interactive CTF Challenges', 'HTTP CSP & HSTS Header Auditor',
+      '1.24B+ Parametric Kernel Synthesizer', 'SQL Formatter & Syntax Linter', 'JSON Formatter, TypeScript & CSV',
+      'YAML <-> JSON & XML Validator', 'HTML -> React JSX & CSS -> SCSS', 'Static SAST Security Scanner',
+      'Cyclomatic Complexity Analyzer', 'CSS Grid & Flexbox Layout Builder', 'Base64, Hex, Binary, Morse Encoders',
+      'SHA-256 / SHA-512 / CRC32 Digests', 'JWT Claim & Expiration Inspector', 'IPv4 CIDR Subnet Calculator',
+      'Linux CHMOD Bitmask Calculator', 'Regex Pattern Capture Tester', 'WCAG AA/AAA Color Contrast Check',
+      'SVG QR & SEO Meta Builder', 'SQL Injection & DOM XSS Labs', 'Interactive CTF Challenges',
+      'HTTP CSP & HSTS Header Auditor',
     ],
   },
   {
-    group: 'Zero-Server P2P Mesh & Real-Time Collaboration',
+    group: 'P2P Teams, Channels & Voice/Screen Huddles',
     section: 'p2p',
+    badge: 'P2P',
     items: [
-      'WebRTC RTCDataChannel SDP Handshake', 'BroadcastChannel Local Tab Mesh Discovery', 'Encrypted P2P Team Chat & Reactions',
-      'Shared Real-Time Multi-Language Code Editor', 'Collaborative P2P Vector Canvas Whiteboard', 'Shared Sprint Task Board & File Hashing',
-      'Web Crypto SHA-256 Peer Fingerprints', 'Instant WebRTC Twin-Peer Loopback',
+      'MS Teams–Style Multi-Channel Rooms', 'Live WebRTC Audio & Video Huddles', 'Zero-Server WebRTC Screen Sharing',
+      'Live Raise Hand & Peer Badges', 'WebRTC RTCDataChannel SDP Handshake', 'BroadcastChannel Tab Mesh Discovery',
+      'Encrypted P2P Chat & Reactions', 'Shared Real-Time Multi-Language IDE', 'Collaborative P2P Vector Whiteboard',
+      'Shared Sprint Task Board & File Sync', 'Web Crypto SHA-256 Fingerprints',
     ],
   },
   {
-    group: 'Algorithm Arena & POSIX Terminal (⌘J)',
+    group: 'Algorithm Arena & AweShell v4.0 (⌘J)',
     section: 'arena',
+    badge: 'CLI',
     items: [
       'Two Sum & Hash Lookup Judge', 'Valid Bracket Stack Judge', 'Binary Search Lower-Bound',
       'Kadane Max Subarray DP', 'LRU Cache O(1) LinkedHash', 'Shortest Path Grid BFS',
-      'Topological Sort DAG (Kahn)', 'Levenshtein Edit Distance DP',
+      'Topological Sort DAG (Kahn)', 'Levenshtein Edit Distance DP', 'AweShell v4.0 Site CLI Console',
+      'AweShell Inline AI Trainer (train)', 'AweShell Blueprint & Theme Controls',
     ],
   },
   {
-    group: 'Architecture Lab, Cloud & Kubernetes Mesh',
-    section: 'labs',
+    group: 'Engineering Books & CellKernel OS',
+    section: 'books',
+    badge: 'BOOK',
     items: [
-      'Kubernetes & Cloud Packet Flow Sim', 'TLS 1.3 + HTTP/2 Wire Inspector', 'DNS Recursive & gRPC Tracer',
-      'Chaos Engineering & Pod Kill/Heal', 'PRO-8 8-Bit Assembly CPU & RAM', 'WASM Binary Compiler & Live VM',
+      'CellKernel OS Microkernel Monograph', 'GitOps DNS & Zero-Cost CDN Systems',
+      'Algorithms & Graph Proof Textbook', 'Deep Learning Mathematics & Backprop',
+      'Compilers, AST & WebAssembly Guide', 'Database B-Tree & WAL Internals',
+      'Applied Cryptography & AppSec', 'WebRTC P2P & CRDT Mesh Theory',
+      'Rust Systems & Zero-Cost Abstractions', 'AweUI & TypeScript Clean Architecture',
+    ],
+  },
+  {
+    group: 'Architecture Lab, CellKernel OS & Kubernetes',
+    section: 'labs',
+    badge: 'KERNEL',
+    items: [
+      'CellKernel OS Capability IPC Simulator', 'AWE OS CellKernel Architecture Course',
+      'Kubernetes & Cloud Packet Flow Sim', 'TLS 1.3 + HTTP/2 Wire Inspector',
+      'DNS Recursive & gRPC Tracer', 'Chaos Engineering & Pod Kill/Heal',
+      'PRO-8 8-Bit Assembly CPU & RAM', 'WASM Binary Compiler & Live VM',
       'Merkle SHA-256 Proof Tree Verifier', 'CRDT Vector Clock Causal Merge Lab',
     ],
   },
   {
     group: 'DevOps, Cloud Infrastructure & Docker',
     section: 'tools',
+    badge: 'OPS',
     items: [
       'Dockerfile Node.js Alpine Generator', 'Docker Compose Full-Stack Spec', 'Nginx Reverse Proxy Config',
       'GitHub Actions CI/CD Workflow', 'Systemd Daemon Unit File', 'Kubernetes Deployment YAML',
@@ -457,15 +496,27 @@ const MENU_GROUPS: { group: string; section: EcosystemMenuItem['section']; subTa
     ],
   },
   {
-    group: 'Career Tracks, Glossary & Local Vault',
+    group: 'Career Tracks, Glossary & Adaptive UI',
     section: 'ecosystem',
     subTab: 'plugins',
+    badge: 'UI/OS',
     items: [
       'Frontend Systems Engineer Path', 'Backend & API Architect Path', 'DevSecOps & AppSec Path',
       'Database Reliability Engineer Path', 'Applied AI & PyTorch Path', 'Systems Programming (Rust/C++) Path',
       'Saved Local Code Vault', 'Sealed Certificate Verification', 'Course Progress Sync State',
-      'Language Runtime vs Static Diff', 'Personal Study Notes Export', 'Global Fuzzy Search (Ctrl+K)',
-      'Component Accessibility Audit', 'Offline Study Bundle Export', 'Quick Jump to Active Studio',
+      'Global Fuzzy Search (Ctrl+K)', 'Component Accessibility Audit', 'Adaptive Accent & Density Customizer',
+    ],
+  },
+  {
+    group: 'Universal AI MCP URL Server & Connector',
+    section: 'ecosystem',
+    subTab: 'mcp',
+    badge: 'MCP',
+    items: [
+      'Direct Static MCP /mcp & /mcp/sse URLs', 'MCP Discovery Manifest (/.well-known/mcp.json)',
+      'Cloudflare Edge Worker Static MCP URL', 'Cursor, VS Code & Gemini HTTP URL Config',
+      'ChatGPT Custom Action OpenAPI 3.1', 'Standalone Node.js stdio Server (.mjs)',
+      'Live JSON-RPC 2.0 MCP Playground', 'Browser window.PROSCHOOL_MCP Bridge',
     ],
   },
 ];
@@ -477,6 +528,7 @@ export const ECOSYSTEM_MENUS: EcosystemMenuItem[] = MENU_GROUPS.flatMap((grp, gi
     group: grp.group,
     section: grp.section,
     subTab: grp.subTab,
+    badge: grp.badge,
   }))
 );
 

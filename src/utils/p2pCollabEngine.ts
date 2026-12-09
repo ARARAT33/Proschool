@@ -1,9 +1,11 @@
+export type P2PPeerRole = 'host' | 'peer' | 'lead' | 'reviewer' | 'developer' | 'observer';
+
 export interface P2PPeerInfo {
   id: string;
   name: string;
   fingerprint: string;
   transport: 'webrtc' | 'broadcast' | 'local-twin';
-  role: 'host' | 'peer';
+  role: P2PPeerRole;
   joinedAt: number;
   lastSeen: number;
   typing?: boolean;
@@ -44,11 +46,50 @@ export interface P2PBoardStroke {
   createdAt: number;
 }
 
+export type P2PTaskStatus = 'backlog' | 'in_progress' | 'review' | 'done';
+
 export interface P2PTaskItem {
   id: string;
   title: string;
   assignee: string;
   done: boolean;
+  status?: P2PTaskStatus;
+  points?: number;
+  createdAt: number;
+}
+
+export interface P2PReviewComment {
+  id: string;
+  line: number;
+  authorName: string;
+  fingerprint: string;
+  body: string;
+  resolved: boolean;
+  createdAt: number;
+}
+
+export interface P2PCodeReview {
+  id: string;
+  title: string;
+  branch: string;
+  baselineCode: string;
+  authorName: string;
+  verdict: 'open' | 'approved' | 'changes_requested';
+  comments: P2PReviewComment[];
+  updatedAt: number;
+}
+
+export interface P2PPollOption {
+  id: string;
+  label: string;
+  votes: string[];
+}
+
+export interface P2PTeamPoll {
+  id: string;
+  question: string;
+  createdBy: string;
+  options: P2PPollOption[];
   createdAt: number;
 }
 
@@ -78,6 +119,8 @@ export interface P2PCollabState {
   strokes: P2PBoardStroke[];
   tasks: P2PTaskItem[];
   files: P2PSharedFile[];
+  reviews?: P2PCodeReview[];
+  polls?: P2PTeamPoll[];
   vectorClock: Record<string, number>;
   appliedEventIds: Record<string, true>;
 }
@@ -86,6 +129,7 @@ export type P2PCollabEvent =
   | { eventId: string; type: 'peer:join'; peer: P2PPeerInfo }
   | { eventId: string; type: 'peer:leave'; peerId: string }
   | { eventId: string; type: 'peer:typing'; peerId: string; typing: boolean }
+  | { eventId: string; type: 'peer:role'; peerId: string; role: P2PPeerRole }
   | {
       eventId: string;
       type: 'peer:media';
@@ -119,7 +163,13 @@ export type P2PCollabEvent =
   | { eventId: string; type: 'board:clear' }
   | { eventId: string; type: 'task:add'; task: P2PTaskItem }
   | { eventId: string; type: 'task:toggle'; taskId: string }
-  | { eventId: string; type: 'file:share'; file: P2PSharedFile };
+  | { eventId: string; type: 'task:status'; taskId: string; status: P2PTaskStatus }
+  | { eventId: string; type: 'file:share'; file: P2PSharedFile }
+  | { eventId: string; type: 'review:create'; review: P2PCodeReview }
+  | { eventId: string; type: 'review:comment'; reviewId: string; comment: P2PReviewComment }
+  | { eventId: string; type: 'review:verdict'; reviewId: string; verdict: P2PCodeReview['verdict'] }
+  | { eventId: string; type: 'poll:create'; poll: P2PTeamPoll }
+  | { eventId: string; type: 'poll:vote'; pollId: string; optionId: string; peerId: string };
 
 export interface WebRTCSignalBundle {
   v: 1;
@@ -304,6 +354,8 @@ print(f"Mesh room {round_id}: {nodes} peers, checksum={total}")`;
         title: 'Exchange WebRTC SDP or pair local tab peer',
         assignee: localPeer.name,
         done: false,
+        status: 'in_progress',
+        points: 3,
         createdAt: localPeer.joinedAt,
       },
       {
@@ -311,10 +363,46 @@ print(f"Mesh room {round_id}: {nodes} peers, checksum={total}")`;
         title: 'Execute shared Python algorithm and review stdout',
         assignee: 'All Peers',
         done: false,
+        status: 'backlog',
+        points: 5,
         createdAt: localPeer.joinedAt,
       },
     ],
     files: [],
+    reviews: [
+      {
+        id: 'pr-seed-1',
+        title: 'feat/mesh-checksum: Deterministic room loop accumulator',
+        branch: 'feat/mesh-checksum',
+        baselineCode: `nodes = 4\ntotal = 0\nfor i in range(1, 5):\n    total += i\nprint(total)`,
+        authorName: localPeer.name,
+        verdict: 'open',
+        comments: [
+          {
+            id: 'rc-seed-1',
+            line: 2,
+            authorName: 'Mesh Transport',
+            fingerprint: 'PRO-0000-SYNC',
+            body: 'Bind room_id into deterministic checksum output for multi-peer verification.',
+            resolved: false,
+            createdAt: localPeer.joinedAt,
+          },
+        ],
+        updatedAt: localPeer.joinedAt,
+      },
+    ],
+    polls: [
+      {
+        id: 'poll-seed-1',
+        question: 'Select default transport escalation for mobile peers?',
+        createdBy: localPeer.name,
+        options: [
+          { id: 'opt-1', label: 'WebRTC DataChannel + QR SDP', votes: [localPeer.id] },
+          { id: 'opt-2', label: 'BroadcastChannel Same-Origin IPC', votes: [] },
+        ],
+        createdAt: localPeer.joinedAt,
+      },
+    ],
     vectorClock: { [localPeer.id]: 1 },
     appliedEventIds: {},
   };
@@ -526,9 +614,114 @@ export function applyCollabEvent(
     case 'task:toggle': {
       return {
         ...state,
+        tasks: state.tasks.map((t) => {
+          if (t.id !== event.taskId) return t;
+          const nextDone = !t.done;
+          return {
+            ...t,
+            done: nextDone,
+            status: nextDone ? 'done' : 'in_progress',
+          };
+        }),
+        appliedEventIds: nextApplied,
+      };
+    }
+
+    case 'task:status': {
+      return {
+        ...state,
         tasks: state.tasks.map((t) =>
-          t.id === event.taskId ? { ...t, done: !t.done } : t
+          t.id === event.taskId
+            ? { ...t, status: event.status, done: event.status === 'done' }
+            : t
         ),
+        appliedEventIds: nextApplied,
+      };
+    }
+
+    case 'peer:role': {
+      const target = state.peers[event.peerId];
+      if (!target) return { ...state, appliedEventIds: nextApplied };
+      return {
+        ...state,
+        peers: {
+          ...state.peers,
+          [event.peerId]: { ...target, role: event.role, lastSeen: Date.now() },
+        },
+        appliedEventIds: nextApplied,
+      };
+    }
+
+    case 'review:create': {
+      const current = state.reviews ?? [];
+      if (current.some((r) => r.id === event.review.id)) {
+        return { ...state, appliedEventIds: nextApplied };
+      }
+      return {
+        ...state,
+        reviews: [event.review, ...current],
+        appliedEventIds: nextApplied,
+      };
+    }
+
+    case 'review:comment': {
+      const current = state.reviews ?? [];
+      return {
+        ...state,
+        reviews: current.map((r) =>
+          r.id === event.reviewId
+            ? {
+                ...r,
+                comments: r.comments.some((c) => c.id === event.comment.id)
+                  ? r.comments
+                  : [...r.comments, event.comment],
+                updatedAt: Date.now(),
+              }
+            : r
+        ),
+        appliedEventIds: nextApplied,
+      };
+    }
+
+    case 'review:verdict': {
+      const current = state.reviews ?? [];
+      return {
+        ...state,
+        reviews: current.map((r) =>
+          r.id === event.reviewId ? { ...r, verdict: event.verdict, updatedAt: Date.now() } : r
+        ),
+        appliedEventIds: nextApplied,
+      };
+    }
+
+    case 'poll:create': {
+      const current = state.polls ?? [];
+      if (current.some((p) => p.id === event.poll.id)) {
+        return { ...state, appliedEventIds: nextApplied };
+      }
+      return {
+        ...state,
+        polls: [event.poll, ...current],
+        appliedEventIds: nextApplied,
+      };
+    }
+
+    case 'poll:vote': {
+      const current = state.polls ?? [];
+      return {
+        ...state,
+        polls: current.map((poll) => {
+          if (poll.id !== event.pollId) return poll;
+          return {
+            ...poll,
+            options: poll.options.map((opt) => {
+              const withoutPeer = opt.votes.filter((v) => v !== event.peerId);
+              return opt.id === event.optionId
+                ? { ...opt, votes: [...withoutPeer, event.peerId] }
+                : { ...opt, votes: withoutPeer };
+            }),
+          };
+        }),
         appliedEventIds: nextApplied,
       };
     }

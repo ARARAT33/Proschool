@@ -32,8 +32,49 @@
     --awe-border: #000000;
   }
 
+  [data-accent="cobalt"] {
+    --awe-primary: #2563eb;
+    --awe-primary-hover: #1d4ed8;
+  }
+
+  [data-accent="amber"] {
+    --awe-primary: #d97706;
+    --awe-primary-hover: #b45309;
+  }
+
+  [data-accent="violet"] {
+    --awe-primary: #7c3aed;
+    --awe-primary-hover: #6d28d9;
+  }
+
+  [data-code-font="fira"] {
+    --font-mono: 'Fira Code', 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  [data-code-font="system"] {
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  [data-font-scale="sm"] {
+    font-size: 14.5px;
+  }
+
+  [data-font-scale="lg"] {
+    font-size: 17px;
+  }
+
+  [data-density="compact"] main section {
+    padding-top: 1.25rem;
+    padding-bottom: 1.5rem;
+  }
+
+  [data-density="focus"] [data-proschool-hero-banner="true"] {
+    display: none;
+  }
+
   body {
     font-family: var(--font-sans);
+    accent-color: var(--awe-primary);
   }
 
   h1, h2, h3, h4, .font-display {

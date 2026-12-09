@@ -218,7 +218,7 @@ export function AiStudio({ locale = 'en', onOpenInPlayground }: AiStudioProps) {
       {activeTab === 'playground' && (
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Controls Column */}
-          <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-4 dark:border-slate-800 dark:bg-slate-900">
             <div>
               <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                 Model Architecture &amp; Training Controls
@@ -401,9 +401,9 @@ export function AiStudio({ locale = 'en', onOpenInPlayground }: AiStudioProps) {
           </div>
 
           {/* Decision Boundary Canvas + Loss Chart + Code Export */}
-          <div className="space-y-5 lg:col-span-8">
+          <div className="min-w-0 space-y-5 lg:col-span-8">
             <div className="grid gap-5 rounded-xl border border-slate-200 bg-white p-5 md:grid-cols-12 dark:border-slate-800 dark:bg-slate-900">
-              <div className="space-y-2 md:col-span-7">
+              <div className="min-w-0 space-y-2 md:col-span-7">
                 <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <span>Live 2D Decision Boundary Surface</span>
                   <span className="font-mono text-[11px] text-slate-500">
@@ -419,7 +419,7 @@ export function AiStudio({ locale = 'en', onOpenInPlayground }: AiStudioProps) {
                 />
               </div>
 
-              <div className="flex flex-col justify-between space-y-4 md:col-span-5">
+              <div className="flex min-w-0 flex-col justify-between space-y-4 md:col-span-5">
                 <div>
                   <div className="mb-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
                     Loss Convergence Curve

@@ -22,6 +22,9 @@ import {
   Sun,
   Terminal as TerminalIcon,
   Trophy,
+  Webhook,
+  Layers,
+  LibraryBig,
 } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { LANGUAGE_CATEGORIES } from '../data/languagesCatalog';
@@ -53,6 +56,7 @@ interface LearningCenterProps {
   onNavigateSection: (section: PlatformSection) => void;
   onOpenTerminal: () => void;
   onOpenLabTab: (tab: LabTab) => void;
+  onOpenMcp?: () => void;
   isDark: boolean;
   onToggleTheme: () => void;
   locale?: PlatformLocale;
@@ -69,6 +73,7 @@ export function LearningCenter({
   onNavigateSection,
   onOpenTerminal,
   onOpenLabTab,
+  onOpenMcp,
   isDark,
   onToggleTheme,
   locale = 'en',
@@ -264,8 +269,10 @@ export function LearningCenter({
 
   const handleDownloadCheatsheet = (lang: ProgrammingLanguage) => {
     const personalNote = (notesByLang[lang.id] ?? '').trim();
+    const totalCredits = lang.lessons.reduce((sum, l) => sum + (l.ectsCredits ?? 0.6), 0).toFixed(1);
+    const totalHours = lang.lessons.reduce((sum, l) => sum + (l.studyHours ?? 4), 0);
     const md = [
-      `# ${lang.name} — PROSCHOOL Zero-to-Pro Engineering Guide`,
+      `# ${lang.name} — PROSCHOOL Academic Syllabus & Engineering Guide (${totalCredits} ECTS · ${totalHours}h)`,
       '',
       `**Category:** ${lang.categoryLabel}`,
       `**Paradigm:** ${lang.paradigm}`,
@@ -279,7 +286,17 @@ export function LearningCenter({
         : []),
       ...lang.lessons.flatMap((l) => [
         `## ${l.title}`,
-        l.summary,
+        `> **Bloom:** ${l.bloomLevel ?? 'Applied Engineering'} · **Credit Weight:** ${l.ectsCredits ?? 0.6} ECTS · **Time Complexity:** ${l.timeComplexity ?? 'O(1)'}`,
+        '',
+        l.explanation,
+        ...(l.deepTheory?.length ? ['', '### Computer Science Theory', ...l.deepTheory.map((p) => `- ${p}`)] : []),
+        ...(l.commonPitfalls?.length
+          ? [
+              '',
+              '### Common Pitfalls & Fixes',
+              ...l.commonPitfalls.map((p) => `- **Mistake:** ${p.mistake} — **Fix:** ${p.fix}`),
+            ]
+          : []),
         '',
         '```' + lang.fileExtension,
         l.starterCode,
@@ -303,19 +320,19 @@ export function LearningCenter({
   if (selectedLang && currentLesson) {
     const completedCount = selectedLang.lessons.filter((l) => completedLessons[l.id]).length;
     return (
-      <div className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-[1360px] overflow-x-hidden px-4 py-8 sm:px-6">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => onSelectLanguage(null)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>All Languages</span>
             </button>
-            <div>
-              <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+            <div className="min-w-0">
+              <h1 className="font-display text-xl font-bold text-slate-900 sm:text-2xl dark:text-white">
                 {selectedLang.name} — Zero-to-Pro Engineering Course
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -389,7 +406,10 @@ export function LearningCenter({
             </button>
           </div>
           <span className="px-2 text-xs text-slate-500 dark:text-slate-400">
-            Extension: .{selectedLang.fileExtension} · Package Manager: {selectedLang.packageManager}
+            Extension: .{selectedLang.fileExtension} · {selectedLang.packageManager} ·{' '}
+            <strong className="font-semibold text-slate-800 dark:text-slate-200">
+              {selectedLang.lessons.reduce((s, l) => s + (l.ectsCredits ?? 0.6), 0).toFixed(1)} ECTS ({selectedLang.lessons.reduce((s, l) => s + (l.studyHours ?? 4), 0)}h)
+            </strong>
           </span>
         </div>
 
@@ -400,7 +420,7 @@ export function LearningCenter({
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="max-w-3xl space-y-2">
                   <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-                    {selectedLang.name} · Complete Technical Reference &amp; Code Vault
+                    {selectedLang.name} · Complete Academic Reference &amp; Code Vault
                   </h2>
                   <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                     {selectedLang.description}
@@ -441,7 +461,7 @@ export function LearningCenter({
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard?.writeText(selectedLang.installCommand);
+                    navigator.clipboard?.writeText(selectedLang.installCommand)?.catch(() => {});
                     setCopiedCmd(true);
                     setTimeout(() => setCopiedCmd(false), 1500);
                   }}
@@ -463,8 +483,13 @@ export function LearningCenter({
                     className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
                   >
                     <div>
-                      <div className="mb-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                        Step {String(lesson.stepNumber).padStart(2, '0')} · ~{lesson.durationMinutes} min
+                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                        <span>
+                          Step {String(lesson.stepNumber).padStart(2, '0')} · {lesson.ectsCredits ?? 0.6} ECTS · ~{lesson.durationMinutes} min
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                          {lesson.bloomLevel ?? 'Core Engineering'}
+                        </span>
                       </div>
                       <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                         {lesson.title}
@@ -472,6 +497,20 @@ export function LearningCenter({
                       <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                         {lesson.explanation}
                       </p>
+                      {(lesson.timeComplexity || lesson.memoryModel) && (
+                        <div className="mt-2.5 grid gap-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-mono text-[11px] text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                          {lesson.timeComplexity && (
+                            <div>
+                              <span className="font-bold text-sky-700 dark:text-sky-400">COMPLEXITY:</span> {lesson.timeComplexity}
+                            </div>
+                          )}
+                          {lesson.memoryModel && (
+                            <div>
+                              <span className="font-bold text-amber-700 dark:text-amber-400">MEMORY:</span> {lesson.memoryModel}
+                            </div>
+                          )}
+                        </div>
+                      )}
                       <ul className="mt-3 space-y-1 border-t border-slate-100 pt-2.5 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
                         {lesson.keyPoints.map((pt, kIdx) => (
                           <li key={kIdx} className="flex items-start gap-2">
@@ -490,7 +529,7 @@ export function LearningCenter({
                         <button
                           type="button"
                           onClick={() => {
-                            navigator.clipboard?.writeText(lesson.starterCode);
+                            navigator.clipboard?.writeText(lesson.starterCode)?.catch(() => {});
                             setCopiedAllCodeId(lesson.id);
                             setTimeout(() => setCopiedAllCodeId(null), 1500);
                           }}
@@ -517,7 +556,7 @@ export function LearningCenter({
         ) : (
         <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
           {/* Sidebar: Modules + Repositories & Download Links */}
-          <aside className="space-y-5">
+          <aside className="min-w-0 space-y-5">
             <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">
                 Course Syllabus (Zero-to-Pro)
@@ -607,7 +646,7 @@ export function LearningCenter({
                     type="button"
                     aria-label="Copy command"
                     onClick={() => {
-                      navigator.clipboard?.writeText(selectedLang.installCommand);
+                      navigator.clipboard?.writeText(selectedLang.installCommand)?.catch(() => {});
                       setCopiedCmd(true);
                       setTimeout(() => setCopiedCmd(false), 1500);
                     }}
@@ -621,19 +660,22 @@ export function LearningCenter({
           </aside>
 
           {/* Main Lesson Stage */}
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             {/* Animated Video Lesson Player */}
             <AnimatedVideoLesson
               lessonTitle={currentLesson.title}
               chapters={currentLesson.videoChapters}
             />
 
-            {/* Explanation + Key Points */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            {/* Explanation + Deep CS Pedagogy + Pitfalls */}
+            <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
-                    Step {currentLesson.stepNumber} / {selectedLang.lessons.length} · ~{currentLesson.durationMinutes} min
+                    Step {currentLesson.stepNumber} / {selectedLang.lessons.length} · ~{currentLesson.durationMinutes} min · {currentLesson.studyHours ?? 4}h guided lab ·{' '}
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                      {currentLesson.ectsCredits ?? 0.6} ECTS
+                    </span>
                   </div>
                   <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
                     {currentLesson.title}
@@ -677,7 +719,43 @@ export function LearningCenter({
                 </div>
               </div>
 
-              <p className="mb-4 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+              {/* Academic Specification Grid */}
+              <div className="grid gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-950">
+                <div className="min-w-0">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    Bloom Mastery
+                  </div>
+                  <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+                    {currentLesson.bloomLevel ?? 'Level 3 · Applied Synthesis'}
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    Prerequisites
+                  </div>
+                  <div className="mt-0.5 font-medium text-slate-800 dark:text-slate-200">
+                    {currentLesson.prerequisites ?? 'Prior track modules'}
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
+                    Asymptotic Cost
+                  </div>
+                  <div className="mt-0.5 font-mono text-[11px] text-slate-800 dark:text-slate-200">
+                    {currentLesson.timeComplexity ?? 'O(1) – O(n)'}
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                    Memory &amp; Runtime
+                  </div>
+                  <div className="mt-0.5 font-mono text-[11px] text-slate-800 dark:text-slate-200">
+                    {currentLesson.memoryModel ?? `${selectedLang.paradigm} stack/heap frame`}
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                 {currentLesson.explanation}
               </p>
 
@@ -689,6 +767,70 @@ export function LearningCenter({
                   </li>
                 ))}
               </ul>
+
+              {/* Deep Computer Science Theory + Execution Trace */}
+              {(currentLesson.deepTheory?.length || currentLesson.workedWalkthrough?.length) && (
+                <div className="grid gap-4 border-t border-slate-100 pt-4 lg:grid-cols-2 dark:border-slate-800">
+                  {currentLesson.deepTheory && currentLesson.deepTheory.length > 0 && (
+                    <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/60">
+                      <div className="mb-2 font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                        ● Formal Semantics &amp; Engineering Theory
+                      </div>
+                      <div className="space-y-2.5 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                        {currentLesson.deepTheory.map((para, pIdx) => (
+                          <p key={pIdx}>{para}</p>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {currentLesson.workedWalkthrough && currentLesson.workedWalkthrough.length > 0 && (
+                    <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/60">
+                      <div className="mb-2 font-mono text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
+                        ▸ Step-by-Step Execution Walkthrough
+                      </div>
+                      <ol className="space-y-2 font-mono text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                        {currentLesson.workedWalkthrough.map((stepText, wIdx) => (
+                          <li key={wIdx} className="rounded bg-white px-2.5 py-1.5 border border-slate-200/80 dark:border-slate-800 dark:bg-slate-900">
+                            {stepText}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Common Pitfalls & Engineering Fixes */}
+              {currentLesson.commonPitfalls && currentLesson.commonPitfalls.length > 0 && (
+                <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
+                  <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                    Production Pitfalls &amp; Engineering Fixes
+                  </h3>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {currentLesson.commonPitfalls.map((pitfall, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs dark:border-slate-800 dark:bg-slate-950"
+                      >
+                        <div className="font-mono text-[10px] font-bold text-rose-700 dark:text-rose-400">
+                          ▲ PITFALL
+                        </div>
+                        <div className="mt-1 font-semibold text-slate-900 dark:text-white">
+                          {pitfall.mistake}
+                        </div>
+                        <p className="mt-1 text-slate-500 dark:text-slate-400">{pitfall.why}</p>
+                        <div className="mt-2.5 border-t border-slate-100 pt-2 dark:border-slate-800">
+                          <span className="font-mono text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                            ● FIX:{' '}
+                          </span>
+                          <span className="text-slate-700 dark:text-slate-200">{pitfall.fix}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
 
             {/* Interactive Visualizer */}
@@ -727,6 +869,22 @@ export function LearningCenter({
                   </button>
                 </div>
               </div>
+
+              {currentLesson.practiceChallenge && (
+                <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950">
+                  <div className="font-semibold text-slate-900 dark:text-white">
+                    Lab Assignment: {currentLesson.practiceChallenge.objective}
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+                    {currentLesson.practiceChallenge.acceptanceCriteria.map((crit, cIdx) => (
+                      <span key={cIdx}>✓ {crit}</span>
+                    ))}
+                  </div>
+                  <div className="mt-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
+                    Hint: {currentLesson.practiceChallenge.starterHint}
+                  </div>
+                </div>
+              )}
 
               {verifyFeedback && (
                 <div
@@ -914,8 +1072,8 @@ export function LearningCenter({
                   </button>
                 </div>
 
-                {/* 6-Tile Interactive Workbench Command Grid */}
-                <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-3">
+                {/* 10-Tile Symmetric Workbench Command Grid */}
+                <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-5">
                   {[
                     {
                       label: locale === 'hy' ? 'ԱԲ Նեյրոնային Լաբ' : 'Zero-Server AI Lab',
@@ -925,15 +1083,33 @@ export function LearningCenter({
                     },
                     {
                       label: locale === 'hy' ? 'VS Web IDE' : 'VS Code Web IDE',
-                      sub: 'Explorer · Ctrl+P · Trace',
+                      sub: 'Breakpoints · Watch · Git',
                       Icon: Code2,
                       onClick: () => onNavigateSection('playground'),
                     },
                     {
-                      label: locale === 'hy' ? 'P2P Թիմեր և Զանգ' : 'P2P Teams & Call',
-                      sub: 'Channels · Voice · WebRTC',
+                      label: locale === 'hy' ? 'P2P Թիմեր և Զանգ' : 'P2P Teams & PRs',
+                      sub: 'PR Diff · Kanban · WebRTC',
                       Icon: Network,
                       onClick: () => onNavigateSection('p2p'),
+                    },
+                    {
+                      label: locale === 'hy' ? 'AI MCP URL Սերվեր' : 'AI MCP URL Server',
+                      sub: '/mcp · Cursor · ChatGPT',
+                      Icon: Webhook,
+                      onClick: () => (onOpenMcp ? onOpenMcp() : onNavigateSection('ecosystem')),
+                    },
+                    {
+                      label: locale === 'hy' ? 'Ինժեներական Գրքեր' : 'CS Books Vault',
+                      sub: '12 Textbooks · TTS · Code',
+                      Icon: LibraryBig,
+                      onClick: () => onNavigateSection('books'),
+                    },
+                    {
+                      label: locale === 'hy' ? 'CellKernel OS Սիմ' : 'CellKernel OS Sim',
+                      sub: 'Capability IPC · Rings',
+                      Icon: Cpu,
+                      onClick: () => onOpenLabTab('cellkernel'),
                     },
                     {
                       label: locale === 'hy' ? 'Արենա Խնդիրներ' : 'Algorithm Arena',
@@ -948,8 +1124,14 @@ export function LearningCenter({
                       onClick: () => onOpenLabTab('cloud'),
                     },
                     {
-                      label: locale === 'hy' ? 'POSIX Տերմինալ' : 'POSIX Shell ⌘J',
-                      sub: 'Linux VFS · Py/JS/SQL',
+                      label: locale === 'hy' ? '4.45B+ Շաբլոններ' : '4.45B+ Blueprints',
+                      sub: 'Multi-File Stack Synth',
+                      Icon: Layers,
+                      onClick: () => onNavigateSection('ecosystem'),
+                    },
+                    {
+                      label: locale === 'hy' ? 'AweShell Տերմինալ' : 'AweShell v4.2 ⌘J',
+                      sub: 'Git · jq · sed · MCP CLI',
                       Icon: TerminalIcon,
                       onClick: onOpenTerminal,
                     },
@@ -958,14 +1140,14 @@ export function LearningCenter({
                       key={label}
                       type="button"
                       onClick={onClick}
-                      className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2.5 text-left transition-colors hover:border-emerald-500 hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-500"
+                      className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 py-2 text-left transition-colors hover:border-emerald-500 hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-500"
                     >
                       <Icon className="mt-0.5 h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
                       <div className="min-w-0">
                         <div className="truncate text-xs font-semibold text-slate-900 dark:text-white">
                           {label}
                         </div>
-                        <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="truncate text-[10px] text-slate-500 dark:text-slate-400">
                           {sub}
                         </div>
                       </div>
@@ -975,7 +1157,7 @@ export function LearningCenter({
               </div>
             </div>
 
-            <div className="lg:col-span-5">
+            <div data-proschool-hero-banner="true" className="lg:col-span-5">
               {!heroImgFailed ? (
                 <img
                   src="/src/assets/images/proschool_hero_lab_1796505955479.jpg"

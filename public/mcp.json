@@ -1,0 +1,30 @@
+{
+  "name": "proschool-static-mcp",
+  "version": "2.0.0",
+  "protocolVersion": "2024-11-05",
+  "mode": "zero-server-static",
+  "endpoints": {
+    "mcpHttp": "/mcp",
+    "mcpSse": "/mcp/sse",
+    "mcpRpc": "/mcp/rpc",
+    "openApiAction": "/mcp/openapi.json",
+    "serviceWorker": "/mcp-sw.js",
+    "queryGateway": "/?mcp_method=tools/list"
+  },
+  "capabilities": {
+    "tools": 9,
+    "resources": 4,
+    "prompts": 3
+  },
+  "tools": [
+    "proschool_search_catalog",
+    "proschool_get_curriculum",
+    "proschool_execute_code",
+    "proschool_ide_diagnostics",
+    "proschool_generate_blueprint",
+    "proschool_developer_tools",
+    "proschool_ai_train_mlp",
+    "proschool_verify_credential",
+    "proschool_get_book"
+  ]
+}

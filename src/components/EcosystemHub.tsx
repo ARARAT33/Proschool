@@ -29,7 +29,7 @@ import {
   PROJECT_TEMPLATES,
   WEB_COMPAT_MATRIX,
 } from '../data/ecosystemData';
-import type { BuilderBlock, PluginManifest } from '../types/proschool';
+import type { BuilderBlock, PlatformLocale, PluginManifest } from '../types/proschool';
 import {
   createInitialGitRepo,
   executeUnitAssertions,
@@ -59,6 +59,7 @@ import {
 } from '../utils/combinatorialEngine';
 import { TECHNICAL_GLOSSARY } from '../utils/i18n';
 import { generateApiClientSnippets } from '../utils/toolEngine';
+import { McpStudio } from './McpStudio';
 
 export type EcosystemSubTab =
   | 'builder'
@@ -67,18 +68,21 @@ export type EcosystemSubTab =
   | 'api-studio'
   | 'git-templates'
   | 'analyzer-tests'
-  | 'plugins';
+  | 'plugins'
+  | 'mcp';
 
 interface EcosystemHubProps {
   initialSubTab?: EcosystemSubTab;
   onOpenInPlayground: (code: string, langId?: string) => void;
   onRegisterCustomLanguage?: (lang: { name: string; ext: string; paradigm: string; sample: string }) => void;
+  locale?: PlatformLocale;
 }
 
 export function EcosystemHub({
   initialSubTab,
   onOpenInPlayground,
   onRegisterCustomLanguage,
+  locale = 'en',
 }: EcosystemHubProps) {
   const [activeTab, setActiveTab] = useState<EcosystemSubTab>(initialSubTab ?? 'builder');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -178,6 +182,7 @@ export function EcosystemHub({
     { id: 'git-templates', label: `Git & 4.45B+ Templates` },
     { id: 'analyzer-tests', label: 'Static Analyzer & Unit Tests' },
     { id: 'plugins', label: 'Plugins · Can I Use · Glossary' },
+    { id: 'mcp', label: locale === 'hy' ? 'AI MCP Կամուրջ (Չաթբոթ)' : 'AI MCP Server & Chatbot Bridge' },
   ];
 
   // Builder helpers
@@ -1380,6 +1385,9 @@ export function EcosystemHub({
           </div>
         </div>
       )}
+
+      {/* TAB 8: UNIVERSAL AI MCP SERVER & CHATBOT BRIDGE */}
+      {activeTab === 'mcp' && <McpStudio locale={locale} />}
     </section>
   );
 }

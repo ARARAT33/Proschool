@@ -1,18 +1,24 @@
 import {
+  AlertTriangle,
   BookmarkPlus,
+  Bug,
   Check,
   ChevronRight,
   Clock,
+  Command,
   Copy,
   Download,
+  FileArchive,
   FileCode2,
   FilePlus2,
   Folder,
   FolderOpen,
   FolderPlus,
   GitBranch,
+  GitCommit,
   GitCompare,
   History,
+  Info,
   Monitor,
   PanelLeft,
   Play,
@@ -27,11 +33,21 @@ import {
   Trash2,
   Upload,
   Wand2,
+  XCircle,
 } from 'lucide-react';
 import { type SyntheticEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { LANGUAGE_CATEGORIES } from '../data/languagesCatalog';
 import type { CodeRunResult, ProgrammingLanguage } from '../types/proschool';
 import { buildWebPreviewDocument, runMultiLanguageScript } from '../utils/codeRunner';
+import {
+  buildStandaloneBundleHtml,
+  deriveCommitHash,
+  evaluateWatchExpression,
+  getIntelliSenseCompletions,
+  type IdeLocalCommit,
+  runIdeStaticDiagnostics,
+  searchAcrossWorkspaceFiles,
+} from '../utils/ideEngine';
 import { computeLineDiff, formatSqlQuery, formatXmlDocument } from '../utils/toolEngine';
 
 interface WorkspaceExtraFile {
@@ -205,6 +221,23 @@ export function PlaygroundStudio({
   const [newFolderName, setNewFolderName] = useState('');
   const [saveToast, setSaveToast] = useState<string | null>(null);
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Visual Studio-grade IDE Workbench states
+  const [breakpoints, setBreakpoints] = useState<number[]>([2]);
+  const [watchExpr, setWatchExpr] = useState('total + 10');
+  const [workbenchTab, setWorkbenchTab] = useState<'problems' | 'search' | 'git' | 'watch'>('problems');
+  const [workspaceSearch, setWorkspaceSearch] = useState('');
+  const [commitMsgInput, setCommitMsgInput] = useState('feat: checkpoint workspace snapshot');
+  const [localCommits, setLocalCommits] = useState<IdeLocalCommit[]>(() => {
+    try {
+      const raw = localStorage.getItem('proschool_ide_commits');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState('');
 
   const [projectTitle, setProjectTitle] = useState('My Project');
   const [execHistory, setExecHistory] = useState<ExecHistoryItem[]>([]);
@@ -505,6 +538,125 @@ export function PlaygroundStudio({
     [editorMode, baselineText, currentEditableText]
   );
 
+  const workspaceNamedFiles = useMemo(() => {
+    const core = isWebMode
+      ? [
+          { id: '__web_html', name: 'src/index.html', content: htmlCode },
+          { id: '__web_css', name: 'src/styles.css', content: cssCode },
+          { id: '__web_js', name: 'src/app.js', content: jsCode },
+        ]
+      : [{ id: '__script_main', name: `src/main.${selectedLang.fileExtension}`, content: scriptCode }];
+    return [...core, ...extraFiles];
+  }, [isWebMode, htmlCode, cssCode, jsCode, selectedLang.fileExtension, scriptCode, extraFiles]);
+
+  const diagnostics = useMemo(
+    () => runIdeStaticDiagnostics(workspaceNamedFiles),
+    [workspaceNamedFiles]
+  );
+
+  const searchHits = useMemo(
+    () => searchAcrossWorkspaceFiles(workspaceNamedFiles, workspaceSearch),
+    [workspaceNamedFiles, workspaceSearch]
+  );
+
+  const intelliSenseItems = useMemo(
+    () => getIntelliSenseCompletions(selectedLang.id, isWebMode, webTab),
+    [selectedLang.id, isWebMode, webTab]
+  );
+
+  const toggleBreakpoint = (lineNum: number) => {
+    setBreakpoints((prev) =>
+      prev.includes(lineNum) ? prev.filter((l) => l !== lineNum) : [...prev, lineNum].sort((a, b) => a - b)
+    );
+  };
+
+  const jumpToWorkspaceLocation = (fileName: string, lineNum: number) => {
+    const target = allWorkspaceFileEntries.find((e) => e.name === fileName);
+    if (target) {
+      selectWorkspaceEntry(target);
+    }
+    setEditorMode('edit');
+    setCursorPos({ line: lineNum, col: 1 });
+    setTimeout(() => editorRef.current?.focus(), 20);
+  };
+
+  const handleCreateLocalCommit = () => {
+    const msg = commitMsgInput.trim() || `Update ${selectedLang.name} workspace`;
+    const snapshot: Record<string, string> = {};
+    for (const f of workspaceNamedFiles) {
+      snapshot[f.name] = f.content;
+    }
+    const seed = `${msg}|${Object.values(snapshot).join('|')}|${Date.now()}`;
+    const nextCommit: IdeLocalCommit = {
+      hash: deriveCommitHash(seed),
+      message: msg,
+      timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      filesCount: workspaceNamedFiles.length,
+      snapshot,
+    };
+    const next = [nextCommit, ...localCommits].slice(0, 12);
+    setLocalCommits(next);
+    setBaselineText(currentEditableText);
+    setSaveToast(`Committed ${nextCommit.hash}`);
+    setTimeout(() => setSaveToast(null), 2000);
+    try {
+      localStorage.setItem('proschool_ide_commits', JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
+
+  const handleRestoreLocalCommit = (commit: IdeLocalCommit) => {
+    if (isWebMode) {
+      if (typeof commit.snapshot['src/index.html'] === 'string') setHtmlCode(commit.snapshot['src/index.html']);
+      if (typeof commit.snapshot['src/styles.css'] === 'string') setCssCode(commit.snapshot['src/styles.css']);
+      if (typeof commit.snapshot['src/app.js'] === 'string') setJsCode(commit.snapshot['src/app.js']);
+    } else {
+      const mainKey = Object.keys(commit.snapshot).find((k) => k.startsWith('src/main.'));
+      if (mainKey) setScriptCode(commit.snapshot[mainKey]);
+    }
+    setSaveToast(`Checked out ${commit.hash}`);
+    setTimeout(() => setSaveToast(null), 2000);
+  };
+
+  const handleBundleStandaloneApp = () => {
+    const bundled = isWebMode
+      ? buildStandaloneBundleHtml(projectTitle, htmlCode, cssCode, jsCode)
+      : buildStandaloneBundleHtml(
+          `${projectTitle} (${selectedLang.name})`,
+          `<main style="font-family:monospace;padding:24px"><h1>${selectedLang.name} Standalone Bundle</h1><pre id="src"></pre></main>`,
+          `body{background:#0f172a;color:#e2e8f0;}`,
+          `document.getElementById('src').textContent = ${JSON.stringify(scriptCode)};`
+        );
+    const blob = new Blob([bundled], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${projectTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'proschool-app'}.standalone.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setSaveToast('Bundled standalone .html');
+    setTimeout(() => setSaveToast(null), 2000);
+  };
+
+  const stepToNextBreakpoint = () => {
+    if (!runResult || runResult.steps.length === 0) return;
+    if (breakpoints.length === 0) {
+      setActiveTraceIdx((i) => (i + 1) % runResult.steps.length);
+      return;
+    }
+    for (let offset = 1; offset <= runResult.steps.length; offset++) {
+      const candidateIdx = (activeTraceIdx + offset) % runResult.steps.length;
+      if (breakpoints.includes(runResult.steps[candidateIdx].line)) {
+        setActiveTraceIdx(candidateIdx);
+        return;
+      }
+    }
+    setActiveTraceIdx((i) => (i + 1) % runResult.steps.length);
+  };
+
   const handleAutoFormat = () => {
     const raw = currentEditableText;
     let formatted = raw;
@@ -650,7 +802,13 @@ export function PlaygroundStudio({
 
   useEffect(() => {
     const onIdeShortcut = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setWorkbenchTab('search');
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
         e.preventDefault();
         setQuickOpenBar((prev) => !prev);
       } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
@@ -779,8 +937,79 @@ export function PlaygroundStudio({
             <Upload className="h-3.5 w-3.5" />
             <span>Import</span>
           </button>
+
+          <button
+            type="button"
+            onClick={handleBundleStandaloneApp}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+          >
+            <FileArchive className="h-3.5 w-3.5" />
+            <span>Bundle .html</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCommandPaletteOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Command className="h-3.5 w-3.5 text-emerald-600" />
+            <span>Cmd Palette</span>
+          </button>
         </div>
       </div>
+
+      {commandPaletteOpen && (
+        <div
+          data-testid="ide-command-palette"
+          className="mb-4 rounded-xl border border-emerald-500/40 bg-slate-950 p-3 text-slate-100 shadow-lg"
+        >
+          <div className="mb-2 flex items-center gap-2 border-b border-slate-800 pb-2">
+            <Command className="h-4 w-4 text-emerald-400" />
+            <input
+              type="text"
+              autoFocus
+              aria-label="IDE Command Palette input"
+              value={commandQuery}
+              onChange={(e) => setCommandQuery(e.target.value)}
+              placeholder="Type a VS IDE command (Run, Format, Problems, Git Commit, Bundle, Search)..."
+              className="flex-1 bg-transparent font-mono text-xs text-white placeholder:text-slate-500 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen(false)}
+              className="text-[11px] text-slate-400 hover:text-white"
+            >
+              Esc
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { label: '▶ Run Active Target (Ctrl+Enter)', action: handleRunCode },
+              { label: '✦ Format Active Document', action: handleAutoFormat },
+              { label: '⚑ Inspect Problems & Security Diagnostics', action: () => setWorkbenchTab('problems') },
+              { label: '⌕ Search Across All Files (Ctrl+Shift+F)', action: () => setWorkbenchTab('search') },
+              { label: '⎇ Create Local Git Snapshot Commit', action: handleCreateLocalCommit },
+              { label: '📦 Bundle Standalone Single-File App (.html)', action: handleBundleStandaloneApp },
+              { label: '⇄ Toggle Side-by-Side Diff View', action: () => setEditorMode((m) => (m === 'edit' ? 'diff' : 'edit')) },
+            ]
+              .filter((cmd) => !commandQuery.trim() || cmd.label.toLowerCase().includes(commandQuery.toLowerCase()))
+              .map((cmd) => (
+                <button
+                  key={cmd.label}
+                  type="button"
+                  onClick={() => {
+                    cmd.action();
+                    setCommandPaletteOpen(false);
+                    setCommandQuery('');
+                  }}
+                  className="rounded border border-slate-800 bg-slate-900 px-2.5 py-1.5 font-mono text-[11px] text-emerald-300 hover:border-emerald-500"
+                >
+                  {cmd.label}
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
 
       {jsonImportOpen && (
         <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
@@ -887,7 +1116,7 @@ export function PlaygroundStudio({
       {/* Main Split VS Code IDE */}
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Left Editor Panel with Collapsible Explorer Sidebar */}
-        <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-950 text-slate-100 lg:col-span-6 dark:border-slate-800">
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-950 text-slate-100 lg:col-span-6 dark:border-slate-800">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900 px-3 py-2">
             <div className="flex flex-wrap items-center gap-1">
               <button
@@ -1051,7 +1280,7 @@ export function PlaygroundStudio({
             </div>
           )}
 
-          {/* Quick Embed / Code Snippet Injectors */}
+          {/* Quick Embed / Code Snippet Injectors + Live IntelliSense Autocomplete Bar */}
           {isWebMode ? (
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-900/60 px-4 py-2 text-[11px]">
               <span className="text-slate-400">Quick Embed:</span>
@@ -1076,6 +1305,18 @@ export function PlaygroundStudio({
               >
                 + W3.CSS
               </button>
+              <span className="ml-2 text-slate-500">IntelliSense:</span>
+              {intelliSenseItems.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  title={item.detail}
+                  onClick={() => setCurrentEditableText(`${currentEditableText.trimEnd()}${item.insertText}`)}
+                  className="rounded border border-indigo-700/60 bg-indigo-950/50 px-2 py-0.5 font-mono text-[10px] text-indigo-300 hover:border-indigo-400"
+                >
+                  ⚡ {item.label}
+                </button>
+              ))}
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-900/60 px-4 py-2 text-[11px]">
@@ -1110,6 +1351,18 @@ export function PlaygroundStudio({
                   + SQL Group
                 </button>
               )}
+              <span className="ml-2 text-slate-500">IntelliSense:</span>
+              {intelliSenseItems.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  title={item.detail}
+                  onClick={() => setCurrentEditableText(`${currentEditableText.trimEnd()}${item.insertText}`)}
+                  className="rounded border border-indigo-700/60 bg-indigo-950/50 px-2 py-0.5 font-mono text-[10px] text-indigo-300 hover:border-indigo-400"
+                >
+                  ⚡ {item.label}
+                </button>
+              ))}
             </div>
           )}
 
@@ -1266,12 +1519,33 @@ export function PlaygroundStudio({
             ) : (
               <div className="flex flex-1">
                 <div
-                  aria-hidden="true"
-                  className="select-none border-r border-slate-800 bg-slate-950 px-3 py-4 text-right font-mono text-xs leading-6 text-slate-600 tabular-nums"
+                  aria-label="Breakpoint line gutter"
+                  className="select-none border-r border-slate-800 bg-slate-950 px-2 py-4 text-right font-mono text-xs leading-6 text-slate-600 tabular-nums"
                 >
-                  {Array.from({ length: Math.max(14, lineCount) }).map((_, idx) => (
-                    <div key={idx}>{idx + 1}</div>
-                  ))}
+                  {Array.from({ length: Math.max(14, lineCount) }).map((_, idx) => {
+                    const lineNum = idx + 1;
+                    const hasBp = breakpoints.includes(lineNum);
+                    const isPausedHere =
+                      !isWebMode && runResult?.steps[activeTraceIdx]?.line === lineNum;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => toggleBreakpoint(lineNum)}
+                        title={`Toggle breakpoint on line ${lineNum}`}
+                        className={`flex w-full items-center justify-end gap-1 px-1 rounded hover:text-slate-300 ${
+                          isPausedHere ? 'bg-amber-950/70 text-amber-300 font-bold' : ''
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-2 w-2 rounded-full ${
+                            hasBp ? 'bg-rose-500' : 'bg-transparent'
+                          }`}
+                        />
+                        <span>{lineNum}</span>
+                      </button>
+                    );
+                  })}
                 </div>
                 <textarea
                   ref={editorRef}
@@ -1299,9 +1573,11 @@ export function PlaygroundStudio({
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1 font-semibold">
                 <GitBranch className="h-3 w-3" aria-hidden="true" />
-                <span>main</span>
+                <span>main ({localCommits.length} commits)</span>
               </span>
               <span className="truncate text-slate-300">{activeFilePathLabel}</span>
+              <span className="text-amber-300">{diagnostics.length} problems</span>
+              <span className="text-rose-300">{breakpoints.length} BP</span>
               {saveToast && <span className="text-emerald-300">{saveToast}</span>}
             </div>
             <div className="flex items-center gap-3 text-slate-300">
@@ -1314,7 +1590,7 @@ export function PlaygroundStudio({
         </div>
 
         {/* Right Output / Preview / Tracer Panel */}
-        <div className="flex flex-col gap-4 lg:col-span-6">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-6">
           {isWebMode ? (
             <>
               <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
@@ -1481,24 +1757,34 @@ export function PlaygroundStudio({
                     Step-by-Step Memory &amp; Variable Tracer
                   </span>
                   {runResult && runResult.steps.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActiveTraceIdx((i) => (i + 1) % runResult.steps.length)
-                      }
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                    >
-                      <StepForward className="h-3 w-3" />
-                      <span>
-                        Step {activeTraceIdx + 1}/{runResult.steps.length}
-                      </span>
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={stepToNextBreakpoint}
+                        className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300"
+                      >
+                        <Bug className="h-3 w-3" />
+                        <span>Next BP</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveTraceIdx((i) => (i + 1) % runResult.steps.length)
+                        }
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        <StepForward className="h-3 w-3" />
+                        <span>
+                          Step {activeTraceIdx + 1}/{runResult.steps.length}
+                        </span>
+                      </button>
+                    </div>
                   )}
                 </div>
 
                 {!runResult || runResult.steps.length === 0 ? (
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Run your code to inspect variable mutations and runtime state step by step.
+                    Click gutter line numbers to set breakpoints, then run your code to inspect step-by-step memory &amp; watch expressions.
                   </p>
                 ) : (
                   <div className="space-y-3">
@@ -1518,6 +1804,24 @@ export function PlaygroundStudio({
                           </div>
                         </div>
                       ))}
+                    </div>
+                    {/* Watch Expression Evaluator */}
+                    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2 font-mono text-xs dark:border-slate-800 dark:bg-slate-950">
+                      <span className="text-[11px] font-semibold text-slate-500">Watch:</span>
+                      <input
+                        type="text"
+                        aria-label="Debugger Watch Expression"
+                        value={watchExpr}
+                        onChange={(e) => setWatchExpr(e.target.value)}
+                        placeholder="e.g. total + 10"
+                        className="flex-1 bg-transparent text-slate-900 focus:outline-none dark:text-white"
+                      />
+                      <span
+                        data-testid="ide-watch-result"
+                        className="rounded bg-emerald-600/15 px-2 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300"
+                      >
+                        =&gt; {evaluateWatchExpression(watchExpr, runResult.steps[activeTraceIdx].variables)}
+                      </span>
                     </div>
                   </div>
                 )}
@@ -1577,6 +1881,170 @@ export function PlaygroundStudio({
                 </div>
               )}
             </>
+          )}
+        </div>
+      </div>
+
+      {/* Visual Studio Lower Workbench Dock: Problems, Find in Files, Local Source Control */}
+      <div
+        data-testid="ide-workbench-dock"
+        className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 dark:border-slate-800 dark:bg-slate-950">
+          <div className="flex flex-wrap items-center gap-1.5" role="tablist">
+            {(
+              [
+                ['problems', `Problems (${diagnostics.length})`],
+                ['search', 'Search Files (Ctrl+Shift+F)'],
+                ['git', `Source Control (${localCommits.length})`],
+              ] as const
+            ).map(([tabId, label]) => (
+              <button
+                key={tabId}
+                type="button"
+                role="tab"
+                aria-selected={workbenchTab === tabId}
+                onClick={() => setWorkbenchTab(tabId)}
+                className={`rounded-md px-3 py-1 font-mono text-xs font-semibold transition-colors ${
+                  workbenchTab === tabId
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-600 hover:bg-slate-200 dark:text-slate-400 dark:hover:bg-slate-800'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="font-mono text-[11px] text-slate-500">
+            Breakpoints active: {breakpoints.length > 0 ? breakpoints.map((l) => `L${l}`).join(', ') : 'None'}
+          </span>
+        </div>
+
+        <div className="p-4">
+          {workbenchTab === 'problems' && (
+            <div className="space-y-1.5">
+              {diagnostics.length === 0 ? (
+                <div className="flex items-center gap-2 font-mono text-xs text-emerald-700 dark:text-emerald-400">
+                  <Check className="h-4 w-4" />
+                  <span>No syntax, security, SQL, or accessibility diagnostics found across {workspaceNamedFiles.length} workspace files.</span>
+                </div>
+              ) : (
+                diagnostics.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => jumpToWorkspaceLocation(d.file, d.line)}
+                    className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-950"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      {d.severity === 'error' ? (
+                        <XCircle className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+                      ) : d.severity === 'warning' ? (
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                      ) : (
+                        <Info className="h-3.5 w-3.5 shrink-0 text-sky-500" />
+                      )}
+                      <span className="font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                        {d.file}:{d.line}
+                      </span>
+                      <span className="truncate text-slate-700 dark:text-slate-200">{d.message}</span>
+                    </div>
+                    <span className="shrink-0 font-mono text-[10px] text-slate-400">{d.rule}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+
+          {workbenchTab === 'search' && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Search className="h-4 w-4 text-slate-400" />
+                <input
+                  type="search"
+                  aria-label="Search across workspace files"
+                  value={workspaceSearch}
+                  onChange={(e) => setWorkspaceSearch(e.target.value)}
+                  placeholder="Find symbol, function, CSS selector, or TODO across all workspace files..."
+                  className="flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                />
+              </div>
+              {searchHits.length === 0 ? (
+                <div className="text-xs text-slate-500">
+                  {workspaceSearch.trim() ? 'No matches across workspace files.' : 'Enter a query to search all open IDE buffers.'}
+                </div>
+              ) : (
+                <div className="max-h-40 space-y-1 overflow-y-auto">
+                  {searchHits.map((hit, i) => (
+                    <button
+                      key={`${hit.fileId}-${hit.line}-${i}`}
+                      type="button"
+                      onClick={() => jumpToWorkspaceLocation(hit.fileName, hit.line)}
+                      className="flex w-full items-center gap-3 rounded border border-slate-200 bg-slate-50 px-3 py-1.5 text-left font-mono text-xs hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-950"
+                    >
+                      <span className="shrink-0 font-semibold text-emerald-700 dark:text-emerald-400">
+                        {hit.fileName}:{hit.line}
+                      </span>
+                      <span className="truncate text-slate-600 dark:text-slate-300">{hit.preview}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {workbenchTab === 'git' && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  aria-label="Local commit message"
+                  value={commitMsgInput}
+                  onChange={(e) => setCommitMsgInput(e.target.value)}
+                  placeholder="Commit message..."
+                  className="flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                />
+                <button
+                  type="button"
+                  onClick={handleCreateLocalCommit}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                >
+                  <GitCommit className="h-3.5 w-3.5" />
+                  <span>Commit Snapshot</span>
+                </button>
+              </div>
+              {localCommits.length === 0 ? (
+                <div className="text-xs text-slate-500">
+                  No local commits yet. Click &ldquo;Commit Snapshot&rdquo; to snapshot all open files offline in browser storage.
+                </div>
+              ) : (
+                <div className="max-h-40 space-y-1.5 overflow-y-auto">
+                  {localCommits.map((c) => (
+                    <div
+                      key={c.hash}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="rounded bg-slate-200 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-800 dark:bg-slate-800 dark:text-emerald-300">
+                          {c.hash}
+                        </span>
+                        <span className="font-medium text-slate-800 dark:text-slate-200">{c.message}</span>
+                        <span className="font-mono text-[10px] text-slate-400">
+                          {c.filesCount} files · {c.timestamp}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRestoreLocalCommit(c)}
+                        className="rounded border border-slate-300 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700 hover:border-emerald-500 dark:border-slate-700 dark:text-slate-300"
+                      >
+                        Checkout
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>

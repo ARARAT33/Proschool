@@ -18,6 +18,12 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { CloudNetSimulator } from './CloudNetSimulator';
 import {
+  createInitialCellKernel,
+  sendKernelCellIpc,
+  spawnKernelCell,
+  stepCellKernelScheduler,
+} from '../utils/cellKernelEngine';
+import {
   analyzeBitTimingProtocol,
   buildMerkleTree,
   compileExprToWasmBytes,
@@ -39,6 +45,7 @@ import {
 
 export type LabTab =
   | 'cloud'
+  | 'cellkernel'
   | 'cpu'
   | 'wasm'
   | 'merkle'
@@ -201,6 +208,15 @@ export function InnovationLab({ onOpenInPlayground, initialTab = 'cloud' }: Inno
     [hwProtocol, hwPayload]
   );
 
+  // 9. CellKernel Microkernel OS Simulator state
+  const [kernel, setKernel] = useState(createInitialCellKernel);
+  const [newCellName, setNewCellName] = useState('cell-ai-worker');
+  const [newCellRing, setNewCellRing] = useState<0 | 1 | 3>(1);
+  const [ipcFrom, setIpcFrom] = useState(2);
+  const [ipcTo, setIpcTo] = useState(1);
+  const [ipcOpcode, setIpcOpcode] = useState('FLUSH_CACHE');
+  const [ipcMsgError, setIpcMsgError] = useState<string | null>(null);
+
   return (
     <section className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6">
       <div className="mb-6">
@@ -208,14 +224,15 @@ export function InnovationLab({ onOpenInPlayground, initialTab = 'cloud' }: Inno
           PROSCHOOL Architecture &amp; Frontier Systems Lab
         </h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-          8-bit PRO-8 CPU &amp; RAM, live WebAssembly binary compiler &amp; VM, FIPS 180-4 SHA-256 Merkle proofs, CRDT vector clocks, hardware bit-timing waveforms, AST morphing, Big-O, and Regex automata.
+          Cloud &amp; Kubernetes, AWE OS CellKernel microkernel IPC simulator, PRO-8 CPU, WASM VM, Merkle proofs, CRDT clocks, logic waveforms, and DFA automata.
         </p>
       </div>
 
-      {/* 9 Architecture & Cloud Simulation Tabs */}
+      {/* 10 Architecture & Cloud Simulation Tabs */}
       <div className="mb-6 flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-slate-900">
         {[
           { id: 'cloud' as const, label: 'Cloud & K8s', Icon: Cloud },
+          { id: 'cellkernel' as const, label: 'CellKernel OS', Icon: Cpu },
           { id: 'cpu' as const, label: 'PRO-8 CPU', Icon: Cpu },
           { id: 'wasm' as const, label: 'WASM VM', Icon: Layers },
           { id: 'merkle' as const, label: 'Merkle Proof', Icon: ShieldCheck },
@@ -243,6 +260,175 @@ export function InnovationLab({ onOpenInPlayground, initialTab = 'cloud' }: Inno
 
       {/* TAB 0: Cloud, Kubernetes & Network Packet Flow Simulator */}
       {labTab === 'cloud' && <CloudNetSimulator />}
+
+      {/* TAB 0.5: AWE OS CellKernel Microkernel & Capability IPC Simulator */}
+      {labTab === 'cellkernel' && (
+        <div className="grid gap-6 lg:grid-cols-12">
+          <div className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
+                  CellKernel Ring-Isolated Cells &amp; Priority Scheduler
+                </h2>
+                <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                  Kernel Tick: {kernel.tick} · Active CID: {kernel.activeCid ?? 'IDLE'} · Cells: {kernel.cells.length}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-testid="cellkernel-step-btn"
+                  onClick={() => setKernel((prev) => stepCellKernelScheduler(prev))}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                >
+                  <StepForward className="h-3.5 w-3.5" />
+                  <span>Step Kernel Tick</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setKernel(createInitialCellKernel());
+                    setIpcMsgError(null);
+                  }}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                >
+                  Reset Kernel
+                </button>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {kernel.cells.map((cell) => (
+                <div
+                  key={cell.cid}
+                  className={`min-w-0 rounded-xl border p-3.5 text-xs ${
+                    cell.state === 'RUNNING'
+                      ? 'border-emerald-600 bg-emerald-50/50 dark:bg-emerald-950/30'
+                      : 'border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-mono font-bold text-slate-900 dark:text-white">
+                      CID={cell.cid} · {cell.name}
+                    </span>
+                    <span className="shrink-0 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                      {cell.state}
+                    </span>
+                  </div>
+                  <div className="mt-1 font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                    Ring {cell.ring} · Priority {cell.priority} · {cell.memoryKb} KB · {cell.cpuTicks} ticks
+                  </div>
+                  <div className="mt-2 truncate font-mono text-[10px] text-slate-600 dark:text-slate-300">
+                    Caps: {cell.capabilities.join(', ') || 'NONE'}
+                  </div>
+                  <div className="mt-1 font-mono text-[10px] text-sky-700 dark:text-sky-400">
+                    Mailbox Queue: {cell.mailbox.length} msg(s)
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Spawn & IPC Syscalls */}
+            <div className="grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2 dark:border-slate-800">
+              <div className="min-w-0 space-y-2">
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Spawn New Kernel Cell</div>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    value={newCellName}
+                    onChange={(e) => setNewCellName(e.target.value)}
+                    aria-label="New cell name"
+                    className="min-w-[120px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  />
+                  <select
+                    aria-label="Protection ring"
+                    value={newCellRing}
+                    onChange={(e) => setNewCellRing(Number(e.target.value) as 0 | 1 | 3)}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  >
+                    <option value={0}>Ring 0</option>
+                    <option value={1}>Ring 1</option>
+                    <option value={3}>Ring 3</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setKernel((prev) =>
+                        spawnKernelCell(prev, newCellName, newCellRing, 2048, ['CAP_IPC_SEND'])
+                      )
+                    }
+                    className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+                  >
+                    Spawn
+                  </button>
+                </div>
+              </div>
+
+              <div className="min-w-0 space-y-2">
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Dispatch Capability IPC</div>
+                <div className="flex flex-wrap gap-1.5">
+                  <select
+                    aria-label="Source cell ID"
+                    value={ipcFrom}
+                    onChange={(e) => setIpcFrom(Number(e.target.value))}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  >
+                    {kernel.cells.map((c) => (
+                      <option key={c.cid} value={c.cid}>
+                        From #{c.cid}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Target cell ID"
+                    value={ipcTo}
+                    onChange={(e) => setIpcTo(Number(e.target.value))}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  >
+                    {kernel.cells.map((c) => (
+                      <option key={c.cid} value={c.cid}>
+                        To #{c.cid}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={ipcOpcode}
+                    onChange={(e) => setIpcOpcode(e.target.value)}
+                    aria-label="IPC Opcode"
+                    className="w-28 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const res = sendKernelCellIpc(kernel, ipcFrom, ipcTo, ipcOpcode, '{"sync":true}');
+                      setKernel(res.snapshot);
+                      setIpcMsgError(res.ok ? null : (res.error ?? 'IPC Error'));
+                    }}
+                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                  >
+                    Send IPC
+                  </button>
+                </div>
+                {ipcMsgError && <div className="text-[11px] font-medium text-rose-600">{ipcMsgError}</div>}
+              </div>
+            </div>
+          </div>
+
+          <div className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-slate-950 p-4 sm:p-5 text-emerald-300 lg:col-span-5 dark:border-slate-800">
+            <h3 className="font-mono text-xs font-bold text-slate-300">
+              CellKernel Ring-0 Syscall &amp; Scheduler Ring Buffer
+            </h3>
+            <div className="max-h-96 space-y-1.5 overflow-y-auto font-mono text-[11px] leading-relaxed">
+              {kernel.syscallLog.map((line, i) => (
+                <div key={i} className="break-words border-b border-slate-900 pb-1">
+                  {line}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* TAB 1: PRO-8 8-bit CPU Emulator */}
       {labTab === 'cpu' && (

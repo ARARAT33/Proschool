@@ -11,7 +11,7 @@ interface SearchModalProps {
   locale?: PlatformLocale;
 }
 
-const SUGGESTED_QUERIES = ['Python', 'Rust', 'Two Sum', 'LRU Cache', 'AweConnect', 'Base64', 'Bootstrap', 'SQL Injection'];
+const SUGGESTED_QUERIES = ['CellKernel', 'GitOps CDN', 'Python', 'Rust', 'Two Sum', 'AweConnect', 'Base64', 'Bootstrap'];
 
 export function SearchModal({
   isOpen,
@@ -67,8 +67,8 @@ export function SearchModal({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
               locale === 'hy'
-                ? `Որոնել ${corpus.languages.length.toLocaleString('en-US')}+ լեզու, ${corpus.tools.length.toLocaleString('en-US')}+ գործիք, տառատեսակ կամ անվտանգություն...`
-                : `Search ${corpus.languages.length.toLocaleString('en-US')}+ languages, ${corpus.tools.length.toLocaleString('en-US')}+ tools, fonts, or security...`
+                ? `Որոնել ${corpus.languages.length.toLocaleString('en-US')}+ լեզու, գրքեր, ${corpus.tools.length.toLocaleString('en-US')}+ գործիք կամ անվտանգություն...`
+                : `Search ${corpus.languages.length.toLocaleString('en-US')}+ languages, engineering books, ${corpus.tools.length.toLocaleString('en-US')}+ tools...`
             }
             className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100"
           />

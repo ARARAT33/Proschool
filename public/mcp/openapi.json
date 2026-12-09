@@ -1,0 +1,36 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PROSCHOOL Static MCP & Chatbot Bridge",
+    "description": "Zero-server Model Context Protocol HTTP & Browser Gateway exposing 1,020+ language tracks, 12+ interactive engineering books, CellKernel OS simulator, static code diagnostics, and neural MLP labs.",
+    "version": "2.0.0"
+  },
+  "paths": {
+    "/mcp": {
+      "post": {
+        "operationId": "proschoolMcpRpc",
+        "summary": "Execute JSON-RPC 2.0 MCP call (initialize, tools/list, tools/call, resources/read)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["jsonrpc", "id", "method"],
+                "properties": {
+                  "jsonrpc": { "type": "string", "enum": ["2.0"] },
+                  "id": { "type": "integer" },
+                  "method": { "type": "string" },
+                  "params": { "type": "object" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "JSON-RPC 2.0 result envelope" }
+        }
+      }
+    }
+  }
+}

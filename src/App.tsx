@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AiStudio } from './components/AiStudio';
 import { AlgorithmArena } from './components/AlgorithmArena';
+import { BooksLibrary } from './components/BooksLibrary';
 import { CybersecurityLab } from './components/CybersecurityLab';
 import { EcosystemHub, type EcosystemSubTab } from './components/EcosystemHub';
 import { EcosystemMegaDrawer } from './components/EcosystemMegaDrawer';
@@ -14,6 +15,8 @@ import { PlaygroundStudio } from './components/PlaygroundStudio';
 import { SearchModal } from './components/SearchModal';
 import { TerminalDrawer } from './components/TerminalDrawer';
 import { ToolsHub } from './components/ToolsHub';
+import { UiCustomizerDrawer } from './components/UiCustomizerDrawer';
+import { ENGINEERING_BOOKS_CATALOG } from './data/booksCatalog';
 import { LANGUAGES_CATALOG } from './data/languagesCatalog';
 import { EMBED_VAULT_PACKAGES, SECURITY_MODULES } from './data/securityAndEmbeds';
 import { TOOLS_CATALOG } from './data/toolsCatalog';
@@ -23,13 +26,40 @@ import type {
   PlatformSection,
   ProgrammingLanguage,
   SearchHit,
+  UiPreferences,
 } from './types/proschool';
 import { AI_CURRICULUM_MODULES } from './utils/aiStudioEngine';
 import { ARENA_PROBLEMS } from './utils/arenaEngine';
+import {
+  handleMcpJsonRpc,
+  MCP_PROTOCOL_VERSION,
+  PROSCHOOL_MCP_TOOLS,
+} from './utils/mcpEngine';
+import type { ShellSiteAction } from './utils/terminalEngine';
+import {
+  applyUiPreferencesToDocument,
+  parseUiPreferences,
+  togglePinnedMenuId,
+  UI_PREFS_STORAGE_KEY,
+} from './utils/uiPreferences';
+
+declare global {
+  interface Window {
+    PROSCHOOL_MCP?: {
+      protocolVersion: string;
+      serverName: string;
+      mcpUrl: string;
+      tools: typeof PROSCHOOL_MCP_TOOLS;
+      callRpc: (request: { jsonrpc?: '2.0'; id?: string | number; method: string; params?: Record<string, unknown> }) => ReturnType<typeof handleMcpJsonRpc>;
+    };
+    __PROSCHOOL_LAST_MCP_URL_RESULT?: unknown;
+  }
+}
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<PlatformSection>('learn');
   const [selectedLangId, setSelectedLangId] = useState<string | null>(null);
+  const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
   const [selectedToolId, setSelectedToolId] = useState<string | null>(TOOLS_CATALOG[0]?.id ?? null);
   const [selectedSecId, setSelectedSecId] = useState<string | null>(null);
   const [selectedEmbedId, setSelectedEmbedId] = useState<string | null>('aweconnect-fonts');
@@ -44,7 +74,17 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
+  const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [queuedShellCmd, setQueuedShellCmd] = useState<string | null>(null);
   const [customLanguages, setCustomLanguages] = useState<ProgrammingLanguage[]>([]);
+
+  const [uiPreferences, setUiPreferences] = useState<UiPreferences>(() => {
+    try {
+      return parseUiPreferences(localStorage.getItem(UI_PREFS_STORAGE_KEY));
+    } catch {
+      return parseUiPreferences(null);
+    }
+  });
 
   const [locale, setLocale] = useState<PlatformLocale>(() => {
     try {
@@ -70,6 +110,15 @@ export default function App() {
       return false;
     }
   });
+
+  useEffect(() => {
+    applyUiPreferencesToDocument(uiPreferences);
+    try {
+      localStorage.setItem(UI_PREFS_STORAGE_KEY, JSON.stringify(uiPreferences));
+    } catch {
+      // ignore storage failure
+    }
+  }, [uiPreferences]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDark);
@@ -112,6 +161,103 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // WebMCP Universal Browser Bridge + Static /mcp Service Worker HTTP Endpoint
+  useEffect(() => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://proschool.app';
+    window.PROSCHOOL_MCP = {
+      protocolVersion: MCP_PROTOCOL_VERSION,
+      serverName: 'proschool-ecosystem-mcp',
+      mcpUrl: `${origin}/mcp`,
+      tools: PROSCHOOL_MCP_TOOLS,
+      callRpc: (req) => handleMcpJsonRpc({ jsonrpc: '2.0', id: req.id ?? 1, method: req.method, params: req.params }),
+    };
+
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/mcp-sw.js', { scope: '/' }).catch(() => {
+        // ignore SW registration failure in restricted sandboxes
+      });
+    }
+
+    const onSwMcpBridge = async (e: MessageEvent) => {
+      const payload = e.data;
+      if (
+        payload &&
+        typeof payload === 'object' &&
+        payload.channel === 'proschool-mcp-sw' &&
+        payload.request &&
+        e.ports?.[0]
+      ) {
+        const res = await handleMcpJsonRpc(payload.request);
+        e.ports[0].postMessage(res);
+      }
+    };
+
+    const onWebMcpMessage = async (e: MessageEvent) => {
+      const payload = e.data;
+      if (
+        payload &&
+        typeof payload === 'object' &&
+        payload.channel === 'proschool-mcp' &&
+        typeof payload.method === 'string'
+      ) {
+        const response = await handleMcpJsonRpc({
+          jsonrpc: '2.0',
+          id: payload.id ?? null,
+          method: payload.method,
+          params: payload.params,
+        });
+        const target = e.source as Window | null;
+        if (target && typeof target.postMessage === 'function') {
+          target.postMessage({ channel: 'proschool-mcp-response', ...response }, '*');
+        } else {
+          window.postMessage({ channel: 'proschool-mcp-response', ...response }, '*');
+        }
+      }
+    };
+
+    // URL Query MCP Gateway (?mcp_method=tools/list&mcp_tool=...&mcp_args=...)
+    const params = new URLSearchParams(window.location.search);
+    const mcpMethod = params.get('mcp_method');
+    const openParam = params.get('open');
+    if (openParam === 'mcp') {
+      setEcosystemSubTab('mcp');
+      setActiveSection('ecosystem');
+    } else if (openParam === 'books') {
+      setActiveSection('books');
+    } else if (openParam === 'cellkernel') {
+      setLabInitialTab('cellkernel');
+      setActiveSection('labs');
+    }
+
+    if (mcpMethod) {
+      const mcpTool = params.get('mcp_tool');
+      let parsedArgs: Record<string, unknown> = {};
+      const rawArgs = params.get('mcp_args');
+      if (rawArgs) {
+        try {
+          parsedArgs = JSON.parse(rawArgs) as Record<string, unknown>;
+        } catch {
+          parsedArgs = {};
+        }
+      }
+      handleMcpJsonRpc({
+        jsonrpc: '2.0',
+        id: 'url-gateway',
+        method: mcpMethod,
+        params: mcpTool ? { name: mcpTool, arguments: parsedArgs } : parsedArgs,
+      }).then((result) => {
+        window.__PROSCHOOL_LAST_MCP_URL_RESULT = result;
+      });
+    }
+
+    window.addEventListener('message', onWebMcpMessage);
+    navigator.serviceWorker?.addEventListener('message', onSwMcpBridge);
+    return () => {
+      window.removeEventListener('message', onWebMcpMessage);
+      navigator.serviceWorker?.removeEventListener('message', onSwMcpBridge);
+    };
+  }, []);
+
   const allLanguages = useMemo(
     () => (customLanguages.length > 0 ? [...customLanguages, ...LANGUAGES_CATALOG] : LANGUAGES_CATALOG),
     [customLanguages]
@@ -125,6 +271,7 @@ export default function App() {
       securityModules: SECURITY_MODULES,
       arenaProblems: ARENA_PROBLEMS,
       aiModules: AI_CURRICULUM_MODULES,
+      books: ENGINEERING_BOOKS_CATALOG,
     }),
     [allLanguages]
   );
@@ -159,6 +306,9 @@ export default function App() {
       setSelectedEmbedId(hit.targetId);
       setVaultSubTab('vault');
       navigateSection('vault');
+    } else if (hit.section === 'books') {
+      setSelectedBookId(hit.targetId);
+      navigateSection('books');
     } else if (hit.section === 'labs') {
       navigateSection('labs');
     } else if (hit.section === 'p2p') {
@@ -177,8 +327,44 @@ export default function App() {
       }
     } else if (item.section === 'ecosystem' && item.subTab) {
       setEcosystemSubTab(item.subTab as EcosystemSubTab);
+    } else if (item.section === 'labs' && item.title.toLowerCase().includes('cellkernel')) {
+      setLabInitialTab('cellkernel');
     }
     navigateSection(item.section);
+  };
+
+  const handleShellSiteActions = (actions: ShellSiteAction[]) => {
+    for (const action of actions) {
+      if (action.type === 'navigate') {
+        if (action.languageId) {
+          setSelectedLangId(action.languageId);
+        }
+        if (action.subTab && action.section === 'ecosystem') {
+          setEcosystemSubTab(action.subTab as EcosystemSubTab);
+        } else if (action.subTab === 'cellkernel' && action.section === 'labs') {
+          setLabInitialTab('cellkernel');
+        }
+        navigateSection(action.section);
+      } else if (action.type === 'open-playground') {
+        handleOpenInPlayground(action.code, action.languageId);
+      } else if (action.type === 'set-theme') {
+        setIsDark(action.isDark);
+      } else if (action.type === 'set-contrast') {
+        setHighContrast(action.enabled);
+      } else if (action.type === 'set-locale') {
+        setLocale(action.locale);
+      } else if (action.type === 'set-accent') {
+        setUiPreferences((prev) => ({ ...prev, accent: action.accent }));
+      } else if (action.type === 'set-density') {
+        setUiPreferences((prev) => ({ ...prev, density: action.density }));
+      } else if (action.type === 'open-search') {
+        setSearchOpen(true);
+      } else if (action.type === 'open-mega-menu') {
+        setMegaMenuOpen(true);
+      } else if (action.type === 'open-customizer') {
+        setCustomizerOpen(true);
+      }
+    }
   };
 
   const handleRegisterCustomLanguage = (spec: {
@@ -243,6 +429,7 @@ export default function App() {
         onSelectSection={navigateSection}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenMegaMenu={() => setMegaMenuOpen(true)}
+        onOpenCustomizer={() => setCustomizerOpen(true)}
         terminalOpen={terminalOpen}
         onToggleTerminal={() => setTerminalOpen((o) => !o)}
         locale={locale}
@@ -264,6 +451,10 @@ export default function App() {
             onOpenLabTab={(tab) => {
               setLabInitialTab(tab);
               navigateSection('labs');
+            }}
+            onOpenMcp={() => {
+              setEcosystemSubTab('mcp');
+              navigateSection('ecosystem');
             }}
             isDark={isDark}
             onToggleTheme={() => setIsDark((d) => !d)}
@@ -321,6 +512,14 @@ export default function App() {
           />
         )}
 
+        {activeSection === 'books' && (
+          <BooksLibrary
+            locale={locale}
+            initialBookId={selectedBookId}
+            onOpenInPlayground={handleOpenInPlayground}
+          />
+        )}
+
         {activeSection === 'p2p' && (
           <P2PCollabStudio locale={locale} />
         )}
@@ -330,6 +529,7 @@ export default function App() {
             initialSubTab={ecosystemSubTab}
             onOpenInPlayground={(code, langId) => handleOpenInPlayground(code, langId ?? 'html')}
             onRegisterCustomLanguage={handleRegisterCustomLanguage}
+            locale={locale}
           />
         )}
       </main>
@@ -379,12 +579,38 @@ export default function App() {
         onClose={() => setMegaMenuOpen(false)}
         onSelectMenuItem={handleSelectMegaMenuItem}
         locale={locale}
+        pinnedMenuIds={uiPreferences.pinnedMenuIds}
+        onTogglePin={(menuId) => setUiPreferences((prev) => togglePinnedMenuId(prev, menuId))}
+        onRunQuickShellCommand={(cmd) => {
+          setQueuedShellCmd(cmd);
+          setTerminalOpen(true);
+        }}
+        onOpenUiCustomizer={() => setCustomizerOpen(true)}
+      />
+
+      <UiCustomizerDrawer
+        isOpen={customizerOpen}
+        onClose={() => setCustomizerOpen(false)}
+        preferences={uiPreferences}
+        onChangePreferences={setUiPreferences}
+        isDark={isDark}
+        onToggleTheme={() => setIsDark((d) => !d)}
+        highContrast={highContrast}
+        onToggleHighContrast={() => setHighContrast((h) => !h)}
+        locale={locale}
+        onToggleLocale={() => setLocale((l) => (l === 'hy' ? 'en' : 'hy'))}
+        onOpenAweShell={() => setTerminalOpen(true)}
       />
 
       <TerminalDrawer
         isOpen={terminalOpen}
         onClose={() => setTerminalOpen(false)}
         onNavigateSection={navigateSection}
+        onSiteActions={handleShellSiteActions}
+        dockMode={uiPreferences.shellDock}
+        onChangeDockMode={(mode) => setUiPreferences((prev) => ({ ...prev, shellDock: mode }))}
+        pendingCommand={queuedShellCmd}
+        onConsumePendingCommand={() => setQueuedShellCmd(null)}
       />
     </div>
   );

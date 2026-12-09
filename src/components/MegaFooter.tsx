@@ -139,6 +139,33 @@ export function MegaFooter({
               <li>
                 <button
                   type="button"
+                  onClick={() => onNavigateSection('books')}
+                  className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                >
+                  Engineering Books &amp; Monographs (12)
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onSelectLanguage('cellkernel-os-arch')}
+                  className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                >
+                  AWE OS CellKernel Architecture Course
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onOpenEcosystemSubTab ? onOpenEcosystemSubTab('mcp') : onNavigateSection('ecosystem')}
+                  className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                >
+                  AI MCP URL Server (/mcp &amp; OpenAPI)
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => onOpenEcosystemSubTab ? onOpenEcosystemSubTab('git-templates') : onNavigateSection('ecosystem')}
                   className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
                 >
@@ -187,7 +214,7 @@ export function MegaFooter({
                   onClick={() => (onOpenCloudLab ? onOpenCloudLab() : onNavigateSection('labs'))}
                   className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
                 >
-                  Cloud, K8s &amp; TLS 1.3 Mesh
+                  Cloud, K8s &amp; CellKernel OS Labs
                 </button>
               </li>
               <li>

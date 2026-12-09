@@ -1,5 +1,6 @@
 export type PlatformSection =
   | 'learn'
+  | 'books'
   | 'ai'
   | 'arena'
   | 'playground'
@@ -37,6 +38,18 @@ export interface VideoChapterFrame {
   diagramNodes: string[];
 }
 
+export interface LessonPitfall {
+  mistake: string;
+  why: string;
+  fix: string;
+}
+
+export interface LessonPracticeChallenge {
+  objective: string;
+  acceptanceCriteria: string[];
+  starterHint: string;
+}
+
 export interface LanguageLesson {
   id: string;
   stepNumber: number;
@@ -51,6 +64,16 @@ export interface LanguageLesson {
   quizOptions: string[];
   quizCorrectIndex: number;
   videoChapters: VideoChapterFrame[];
+  bloomLevel?: string;
+  ectsCredits?: number;
+  studyHours?: number;
+  prerequisites?: string;
+  timeComplexity?: string;
+  memoryModel?: string;
+  deepTheory?: string[];
+  workedWalkthrough?: string[];
+  commonPitfalls?: LessonPitfall[];
+  practiceChallenge?: LessonPracticeChallenge;
 }
 
 export interface ProgrammingLanguage {
@@ -294,5 +317,21 @@ export interface EcosystemMenuItem {
   section: PlatformSection;
   subTab?: string;
   targetId?: string;
+  badge?: string;
+}
+
+export type UiAccentPreset = 'emerald' | 'cobalt' | 'amber' | 'violet';
+export type UiDensityMode = 'comfortable' | 'compact' | 'focus';
+export type UiFontScale = 'sm' | 'md' | 'lg';
+export type UiCodeFont = 'jetbrains' | 'fira' | 'system';
+export type AweShellDockMode = 'bottom' | 'tall' | 'floating';
+
+export interface UiPreferences {
+  accent: UiAccentPreset;
+  density: UiDensityMode;
+  fontScale: UiFontScale;
+  codeFont: UiCodeFont;
+  shellDock: AweShellDockMode;
+  pinnedMenuIds: string[];
 }
 

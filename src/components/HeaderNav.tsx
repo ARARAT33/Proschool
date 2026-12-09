@@ -1,4 +1,13 @@
-import { Compass, Contrast, Languages, Menu, Search, Terminal as TerminalIcon, X } from 'lucide-react';
+import {
+  Compass,
+  Contrast,
+  Languages,
+  Menu,
+  Search,
+  SlidersHorizontal,
+  Terminal as TerminalIcon,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { PlatformLocale, PlatformSection } from '../types/proschool';
 import { UI_TRANSLATIONS } from '../utils/i18n';
@@ -8,6 +17,7 @@ interface HeaderNavProps {
   onSelectSection: (section: PlatformSection) => void;
   onOpenSearch: () => void;
   onOpenMegaMenu: () => void;
+  onOpenCustomizer: () => void;
   terminalOpen: boolean;
   onToggleTerminal: () => void;
   locale: PlatformLocale;
@@ -18,6 +28,7 @@ interface HeaderNavProps {
 
 const SECTION_ORDER: PlatformSection[] = [
   'learn',
+  'books',
   'ai',
   'arena',
   'playground',
@@ -34,6 +45,7 @@ export function HeaderNav({
   onSelectSection,
   onOpenSearch,
   onOpenMegaMenu,
+  onOpenCustomizer,
   terminalOpen,
   onToggleTerminal,
   locale,
@@ -83,7 +95,7 @@ export function HeaderNav({
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-0 -bottom-[17px] h-0.5 bg-emerald-600 dark:bg-emerald-400"
+                    className="absolute inset-x-0 -bottom-[17px] h-0.5 bg-[var(--awe-primary)]"
                   />
                 )}
               </button>
@@ -91,7 +103,7 @@ export function HeaderNav({
           })}
         </nav>
 
-        {/* Zone 3: Mega Menu, Shell, Locale, Contrast & Global Search */}
+        {/* Zone 3: Mega Menu, AweShell, Customizer, Locale, Contrast & Global Search */}
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
@@ -117,6 +129,17 @@ export function HeaderNav({
             <kbd className="hidden rounded bg-slate-900/10 px-1 py-0.5 font-mono text-[10px] xl:inline dark:bg-white/10">
               ⌘J
             </kbd>
+          </button>
+
+          <button
+            type="button"
+            data-testid="ui-customizer-btn"
+            onClick={onOpenCustomizer}
+            aria-label={locale === 'hy' ? 'Հարմարեցնել ինտերֆեյսը' : 'Customize UI'}
+            title={locale === 'hy' ? 'Հարմարվող Ինտերֆեյս' : 'Adaptive UI Customizer'}
+            className="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:border-emerald-500 hover:text-emerald-700 shrink-0 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
 
           <button
@@ -208,6 +231,17 @@ export function HeaderNav({
             >
               <Compass className="h-3.5 w-3.5 text-emerald-600" />
               <span>{t.megaMenuBtn}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onOpenCustomizer();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:text-slate-200"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-600" />
+              <span>{locale === 'hy' ? 'UI Կարգավորում' : 'Customize UI'}</span>
             </button>
             <button
               type="button"

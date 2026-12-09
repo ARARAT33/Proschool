@@ -1,9 +1,18 @@
-import { Maximize2, Minimize2, RotateCcw, Terminal as TerminalIcon, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import type { PlatformSection } from '../types/proschool';
+import {
+  Download,
+  Maximize2,
+  Minimize2,
+  PictureInPicture2,
+  RotateCcw,
+  Terminal as TerminalIcon,
+  X,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { AweShellDockMode, PlatformSection } from '../types/proschool';
 import {
   createInitialShellState,
   executeShellCommand,
+  type ShellSiteAction,
   type ShellState,
 } from '../utils/terminalEngine';
 
@@ -11,6 +20,11 @@ interface TerminalDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigateSection: (section: PlatformSection) => void;
+  onSiteActions?: (actions: ShellSiteAction[]) => void;
+  dockMode?: AweShellDockMode;
+  onChangeDockMode?: (mode: AweShellDockMode) => void;
+  pendingCommand?: string | null;
+  onConsumePendingCommand?: () => void;
 }
 
 interface TerminalLine {
@@ -21,36 +35,60 @@ interface TerminalLine {
 
 const SHELL_STORAGE_KEY = 'proschool_shell_state';
 
-const QUICK_COMMANDS = [
+const POSIX_MACROS = [
   'ls -la',
+  'git status',
+  'git log',
   'python projects/algo/main.py',
-  'node projects/api/server.js',
-  'sql projects/api/queries.sql',
-  'cat projects/algo/notes.txt | grep Search',
-  'curl https://api.proschool.dev/v1/health',
-  'open arena',
+  'calc (2^10)+42',
+  'npm test',
+];
+
+const SITE_MACROS = [
+  'mcp url',
+  'mcp tools',
+  'open books',
+  'open cellkernel',
+  'open mcp',
+  'train xor 80',
+  'blueprint rust --open',
   'help',
 ];
 
 const KNOWN_COMMANDS = [
   'ls',
+  'll',
+  'tree',
   'cd',
   'pwd',
   'mkdir',
   'touch',
+  'write',
   'cat',
   'head',
   'tail',
   'wc',
   'grep',
   'find',
+  'sort',
+  'uniq',
+  'nl',
+  'diff',
   'cp',
   'mv',
   'rm',
   'chmod',
+  'chmodcalc',
   'echo',
   'env',
   'export',
+  'alias',
+  'unalias',
+  'which',
+  'uptime',
+  'ps',
+  'free',
+  'df',
   'whoami',
   'uname',
   'date',
@@ -60,13 +98,38 @@ const KNOWN_COMMANDS = [
   'python',
   'node',
   'sql',
+  'calc',
+  'jq',
+  'sed',
+  'awk',
+  'npm',
+  'uuid',
   'sha256',
   'base64',
+  'hex',
+  'crc32',
+  'entropy',
+  'jwt',
+  'subnet',
+  'cron',
   'git',
   'curl',
   'nslookup',
   'traceroute',
+  'mcp',
   'open',
+  'theme',
+  'contrast',
+  'lang',
+  'accent',
+  'density',
+  'search',
+  'learn',
+  'train',
+  'attention',
+  'blueprint',
+  'tool',
+  'aweshell',
 ];
 
 function formatCwdPrompt(cwd: string[]): string {
@@ -81,6 +144,11 @@ export function TerminalDrawer({
   isOpen,
   onClose,
   onNavigateSection,
+  onSiteActions,
+  dockMode = 'bottom',
+  onChangeDockMode,
+  pendingCommand,
+  onConsumePendingCommand,
 }: TerminalDrawerProps) {
   const [shellState, setShellState] = useState<ShellState>(() => {
     try {
@@ -101,12 +169,18 @@ export function TerminalDrawer({
     {
       id: 1,
       kind: 'info',
-      text: 'PROSCHOOL Linux POSIX VFS (proschool-sh) — Type `help`, try pipes (`| grep`, `| wc -l`), or run scripts (`python projects/algo/main.py`).',
+      text: 'AweShell v4.2 (POSIX VFS + Git + jq/sed/awk + MCP CLI) — Try `git status`, `mcp tools`, `open mcp`, `train xor 80`, `npm test`, or `help`.',
     },
   ]);
   const [input, setInput] = useState('');
   const [historyIdx, setHistoryIdx] = useState(-1);
-  const [expanded, setExpanded] = useState(false);
+  const [localDock, setLocalDock] = useState<AweShellDockMode>(dockMode);
+
+  const activeDock = onChangeDockMode ? dockMode : localDock;
+  const setDock = (next: AweShellDockMode) => {
+    if (onChangeDockMode) onChangeDockMode(next);
+    else setLocalDock(next);
+  };
 
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -133,13 +207,11 @@ export function TerminalDrawer({
     }
   }, [lines, isOpen]);
 
-  if (!isOpen) return null;
-
   const runCommand = (rawCommand: string) => {
     const trimmed = rawCommand.trim();
     if (!trimmed) return;
 
-    const promptHeader = `engineer@proschool:${formatCwdPrompt(shellState.cwd)}$ ${trimmed}`;
+    const promptHeader = `engineer@aweshell:${formatCwdPrompt(shellState.cwd)}$ ${trimmed}`;
     const result = executeShellCommand(shellState, trimmed);
     setShellState(result.nextState);
     setHistoryIdx(-1);
@@ -160,14 +232,32 @@ export function TerminalDrawer({
           text,
         })),
       ];
-      setLines((prev) => [...prev, ...appended].slice(-200));
+      setLines((prev) => [...prev, ...appended].slice(-250));
     }
 
-    if (result.navigateSection) {
+    if (result.siteActions && result.siteActions.length > 0 && onSiteActions) {
+      onSiteActions(result.siteActions);
+    } else if (result.navigateSection) {
       onNavigateSection(result.navigateSection as PlatformSection);
     }
     setInput('');
   };
+
+  useEffect(() => {
+    if (isOpen && pendingCommand && pendingCommand.trim()) {
+      runCommand(pendingCommand);
+      onConsumePendingCommand?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, pendingCommand]);
+
+  const autocompleteMatches = useMemo(() => {
+    const trimmed = input.trimStart();
+    if (!trimmed || trimmed.includes(' ')) return [];
+    return KNOWN_COMMANDS.filter((c) => c.startsWith(trimmed)).slice(0, 7);
+  }, [input]);
+
+  if (!isOpen) return null;
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
@@ -212,25 +302,41 @@ export function TerminalDrawer({
       {
         id: lineCounter.current++,
         kind: 'info',
-        text: 'POSIX Virtual Filesystem reset to clean /home/engineer state.',
+        text: 'AweShell POSIX Virtual Filesystem reset to clean /home/engineer state.',
       },
     ]);
   };
 
+  const handleExportLog = () => {
+    const content = lines.map((l) => l.text).join('\n');
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `aweshell-session-${Date.now()}.log`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const containerDockClass =
+    activeDock === 'floating'
+      ? 'right-4 bottom-4 left-4 sm:left-auto sm:w-[760px] h-[440px] rounded-xl border border-slate-700'
+      : activeDock === 'tall'
+        ? 'inset-x-0 bottom-0 h-[66vh] border-t border-slate-700'
+        : 'inset-x-0 bottom-0 h-[360px] border-t border-slate-700';
+
   return (
     <div
       role="region"
-      aria-label="PROSCHOOL Persistent POSIX Terminal"
-      className={`fixed inset-x-0 bottom-0 z-50 flex flex-col border-t border-slate-700 bg-slate-950 text-slate-100 shadow-2xl ${
-        expanded ? 'h-[62vh]' : 'h-[340px]'
-      }`}
+      aria-label="AweShell v4.0 Persistent POSIX and Site Terminal"
+      className={`fixed z-50 flex flex-col bg-slate-950 text-slate-100 shadow-2xl ${containerDockClass}`}
     >
-      {/* Terminal Top Bar */}
+      {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900 px-4 py-2">
         <div className="flex items-center gap-2.5">
           <TerminalIcon className="h-4 w-4 text-emerald-400" />
           <span className="font-mono text-xs font-semibold text-white">
-            proschool-sh · POSIX Virtual Workspace
+            AweShell v4.2 · POSIX + Git + MCP CLI
           </span>
           <span className="font-mono text-[11px] tabular-nums text-slate-400">
             {formatCwdPrompt(shellState.cwd)} · {shellState.commandsRun} cmds
@@ -240,25 +346,48 @@ export function TerminalDrawer({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
+            onClick={handleExportLog}
+            title="Export AweShell log"
+            className="inline-flex items-center gap-1 rounded border border-slate-700 px-2 py-1 font-mono text-[11px] text-slate-300 hover:bg-slate-800"
+          >
+            <Download className="h-3 w-3" />
+            <span className="hidden sm:inline">Log</span>
+          </button>
+          <button
+            type="button"
             onClick={handleResetVfs}
             title="Reset Virtual Filesystem"
             className="inline-flex items-center gap-1 rounded border border-slate-700 px-2 py-1 font-mono text-[11px] text-slate-300 hover:bg-slate-800"
           >
             <RotateCcw className="h-3 w-3" />
-            <span>Reset VFS</span>
+            <span className="hidden sm:inline">Reset VFS</span>
           </button>
           <button
             type="button"
-            onClick={() => setExpanded((e) => !e)}
-            aria-label={expanded ? 'Collapse terminal' : 'Expand terminal'}
+            onClick={() => setDock(activeDock === 'floating' ? 'bottom' : 'floating')}
+            aria-label="Toggle floating window"
+            title="Floating window"
+            className={`rounded border p-1 ${
+              activeDock === 'floating'
+                ? 'border-emerald-500 bg-emerald-600/20 text-emerald-300'
+                : 'border-slate-700 text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            <PictureInPicture2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setDock(activeDock === 'tall' ? 'bottom' : 'tall')}
+            aria-label={activeDock === 'tall' ? 'Collapse terminal' : 'Expand terminal'}
+            title={activeDock === 'tall' ? 'Standard dock' : 'Tall split'}
             className="rounded border border-slate-700 p-1 text-slate-300 hover:bg-slate-800"
           >
-            {expanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+            {activeDock === 'tall' ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           </button>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close terminal"
+            aria-label="Close AweShell"
             className="rounded border border-slate-700 p-1 text-slate-300 hover:bg-slate-800 hover:text-white"
           >
             <X className="h-3.5 w-3.5" />
@@ -266,22 +395,41 @@ export function TerminalDrawer({
         </div>
       </div>
 
-      {/* Quick Command Strip */}
-      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-800 bg-slate-950 px-4 py-1.5">
-        <span className="font-mono text-[10px] text-slate-500 shrink-0">Quick:</span>
-        {QUICK_COMMANDS.map((cmd) => (
-          <button
-            key={cmd}
-            type="button"
-            onClick={() => runCommand(cmd)}
-            className="rounded border border-slate-800 bg-slate-900 px-2 py-0.5 font-mono text-[11px] text-emerald-300 hover:border-emerald-500 whitespace-nowrap shrink-0"
-          >
-            {cmd}
-          </button>
-        ))}
+      {/* Categorized Quick Macro Strips */}
+      <div className="flex flex-col gap-1 border-b border-slate-800 bg-slate-950 px-4 py-1.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto">
+          <span className="font-mono text-[10px] font-semibold uppercase text-slate-500 shrink-0">
+            POSIX:
+          </span>
+          {POSIX_MACROS.map((cmd) => (
+            <button
+              key={cmd}
+              type="button"
+              onClick={() => runCommand(cmd)}
+              className="rounded border border-slate-800 bg-slate-900 px-2 py-0.5 font-mono text-[11px] text-emerald-300 hover:border-emerald-500 whitespace-nowrap shrink-0"
+            >
+              {cmd}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1.5 overflow-x-auto">
+          <span className="font-mono text-[10px] font-semibold uppercase text-sky-400 shrink-0">
+            SITE/AI:
+          </span>
+          {SITE_MACROS.map((cmd) => (
+            <button
+              key={cmd}
+              type="button"
+              onClick={() => runCommand(cmd)}
+              className="rounded border border-slate-800 bg-slate-900 px-2 py-0.5 font-mono text-[11px] text-sky-300 hover:border-sky-400 whitespace-nowrap shrink-0"
+            >
+              {cmd}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Terminal Output Buffer */}
+      {/* Output Buffer */}
       <div
         ref={scrollRef}
         onClick={() => inputRef.current?.focus()}
@@ -304,19 +452,39 @@ export function TerminalDrawer({
           </div>
         ))}
 
-        {/* Active Prompt Input Line */}
+        {/* Autocomplete Hint */}
+        {autocompleteMatches.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
+            <span>Tab:</span>
+            {autocompleteMatches.map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => {
+                  setInput(`${m} `);
+                  inputRef.current?.focus();
+                }}
+                className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-emerald-300 hover:border-emerald-500"
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Active Prompt Input */}
         <div className="mt-2 flex items-center gap-2 font-mono text-xs">
           <span className="font-semibold text-emerald-400 shrink-0">
-            engineer@proschool:{formatCwdPrompt(shellState.cwd)}$
+            engineer@aweshell:{formatCwdPrompt(shellState.cwd)}$
           </span>
           <input
             ref={inputRef}
             type="text"
-            aria-label="POSIX shell command input"
+            aria-label="AweShell command input"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="type a command (e.g. ls -la, cat README.md, mkdir -p app && cd app)..."
+            placeholder="type POSIX, Git, jq/sed/awk, or MCP command (e.g. git status, mcp tools, open mcp, help)..."
             spellCheck={false}
             autoComplete="off"
             className="w-full bg-transparent text-white placeholder:text-slate-600 focus:outline-none"

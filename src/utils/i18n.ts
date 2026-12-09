@@ -22,6 +22,7 @@ export const UI_TRANSLATIONS: Record<
   en: {
     nav: {
       learn: 'Academy',
+      books: 'Books',
       ai: 'AI Lab',
       arena: 'Arena',
       playground: 'IDE Studio',
@@ -32,8 +33,8 @@ export const UI_TRANSLATIONS: Record<
       p2p: 'P2P Teams',
       ecosystem: 'Ecosystem',
     },
-    megaMenuBtn: '120+ Menus',
-    terminalBtn: 'Shell',
+    megaMenuBtn: '145+ Menus',
+    terminalBtn: 'AweShell',
     searchBtn: 'Search',
     heroKicker: 'Zero-Server Full-Stack OS · AI Lab, VS IDE, P2P Teams & 4.45B+ Scaffolds',
     heroTitle: 'Learn, Train Neural AI, Code in a Web IDE & Collaborate Zero-Server',
@@ -51,6 +52,7 @@ export const UI_TRANSLATIONS: Record<
   hy: {
     nav: {
       learn: 'Ուսուցում',
+      books: 'Գրքեր',
       ai: 'ԱԲ Լաբ',
       arena: 'Արենա',
       playground: 'IDE Ստուդիա',
@@ -61,8 +63,8 @@ export const UI_TRANSLATIONS: Record<
       p2p: 'P2P Թիմեր',
       ecosystem: 'Էկոհամակարգ',
     },
-    megaMenuBtn: '120+ Մենյու',
-    terminalBtn: 'Տերմինալ',
+    megaMenuBtn: '145+ Մենյու',
+    terminalBtn: 'AweShell',
     searchBtn: 'Որոնում',
     heroKicker: 'Առանց Սերվերի Ծրագրավորման OS · ԱԲ Լաբ, Web IDE, P2P Թիմեր և 4.45Մլրդ+ Շաբլոն',
     heroTitle: 'Սովորիր, Ստեղծիր ԱԲ Մոդելներ, Ծրագրավորիր Web IDE-ում և Համագործակցիր P2P',

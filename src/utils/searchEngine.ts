@@ -1,3 +1,4 @@
+import { ENGINEERING_BOOKS_CATALOG, type EngineeringBook } from '../data/booksCatalog';
 import type {
   EmbedPackage,
   ProgrammingLanguage,
@@ -15,6 +16,7 @@ export interface SearchCorpus {
   securityModules: SecurityModule[];
   arenaProblems?: ArenaProblem[];
   aiModules?: AiCurriculumModule[];
+  books?: EngineeringBook[];
 }
 
 export function searchPlatform(query: string, corpus: SearchCorpus, limit = 24): SearchHit[] {
@@ -117,6 +119,21 @@ export function searchPlatform(query: string, corpus: SearchCorpus, limit = 24):
         section: 'tools',
         targetId: tool.id,
         score: s,
+      });
+    }
+  }
+
+  for (const book of corpus.books ?? ENGINEERING_BOOKS_CATALOG) {
+    const chapterText = book.chapters.map((c) => `${c.title} ${c.summary}`).join(' ');
+    const s = scoreText([book.title, book.subtitle, book.category, book.description, chapterText]);
+    if (s > 0) {
+      hits.push({
+        id: `book-${book.id}`,
+        title: book.title,
+        subtitle: `Engineering Book · ${book.category} · ${book.chapters.length} chapters`,
+        section: 'books',
+        targetId: book.id,
+        score: s + 16,
       });
     }
   }

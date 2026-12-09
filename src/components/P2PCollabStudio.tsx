@@ -2,8 +2,10 @@ import {
   Check,
   Code2,
   Copy,
+  Download,
   Eraser,
   FileUp,
+  GitPullRequest,
   Hand,
   Hash,
   ListTodo,
@@ -25,6 +27,7 @@ import {
   Video,
   VideoOff,
   Volume2,
+  Vote,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -44,15 +47,17 @@ import {
   type P2PCollabEvent,
   type P2PCollabState,
   type P2PPeerInfo,
+  type P2PPeerRole,
+  type P2PTaskStatus,
   type WebRTCSignalBundle,
 } from '../utils/p2pCollabEngine';
-import { generateDeterministicQrMatrix } from '../utils/toolEngine';
+import { computeLineDiff, generateDeterministicQrMatrix } from '../utils/toolEngine';
 
 interface P2PCollabStudioProps {
   locale?: PlatformLocale;
 }
 
-type CollabWorkspaceTab = 'chat' | 'code' | 'board' | 'tasks';
+type CollabWorkspaceTab = 'chat' | 'code' | 'review' | 'board' | 'tasks' | 'polls';
 
 const STROKE_COLORS = ['#059669', '#0284c7', '#dc2626', '#d97706', '#7c3aed', '#0f172a'];
 
@@ -138,6 +143,19 @@ export function P2PCollabStudio({ locale = 'en' }: P2PCollabStudioProps) {
 
   const [chatInput, setChatInput] = useState('');
   const [taskInput, setTaskInput] = useState('');
+  const [taskPoints, setTaskPoints] = useState<number>(3);
+  const [taskViewMode, setTaskViewMode] = useState<'kanban' | 'list'>('kanban');
+  const [localRole, setLocalRole] = useState<P2PPeerRole>('lead');
+
+  // PR Code Review state
+  const [prTitleInput, setPrTitleInput] = useState('');
+  const [reviewLineInput, setReviewLineInput] = useState(1);
+  const [reviewBodyInput, setReviewBodyInput] = useState('');
+
+  // Poll creation state
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptionsInput, setPollOptionsInput] = useState('Option A, Option B, Option C');
+
   const [penColor, setPenColor] = useState(STROKE_COLORS[0]);
   const [penWidth, setPenWidth] = useState(3);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1364,8 +1382,14 @@ export function P2PCollabStudio({ locale = 'en' }: P2PCollabStudioProps) {
                   Icon: MessageSquare,
                 },
                 { id: 'code' as const, label: 'Shared Live Code', Icon: Code2 },
-                { id: 'board' as const, label: `Vector Whiteboard (${collabState.strokes.length})`, Icon: PenTool },
-                { id: 'tasks' as const, label: `Sprint Tasks & Files (${collabState.tasks.length})`, Icon: ListTodo },
+                {
+                  id: 'review' as const,
+                  label: `PR Review (${(collabState.reviews ?? []).length})`,
+                  Icon: GitPullRequest,
+                },
+                { id: 'board' as const, label: `Whiteboard (${collabState.strokes.length})`, Icon: PenTool },
+                { id: 'tasks' as const, label: `Kanban & Files (${collabState.tasks.length})`, Icon: ListTodo },
+                { id: 'polls' as const, label: `Team Polls (${(collabState.polls ?? []).length})`, Icon: Vote },
               ].map(({ id, label, Icon }) => (
                 <button
                   key={id}
@@ -1373,7 +1397,7 @@ export function P2PCollabStudio({ locale = 'en' }: P2PCollabStudioProps) {
                   aria-selected={activeTab === id}
                   type="button"
                   onClick={() => setActiveTab(id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     activeTab === id
                       ? 'bg-emerald-600 text-white'
                       : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -1585,6 +1609,234 @@ export function P2PCollabStudio({ locale = 'en' }: P2PCollabStudioProps) {
             </div>
           )}
 
+          {/* TAB 2B: Pull Request Diff & Code Review */}
+          {activeTab === 'review' && (() => {
+            const activeReviews = collabState.reviews ?? [];
+            const activePr = activeReviews[0];
+            const diffLines = activePr
+              ? computeLineDiff(activePr.baselineCode, collabState.sharedCode)
+              : [];
+
+            return (
+              <div className="space-y-5 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label htmlFor="p2p-role-select" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Your Team Role:
+                    </label>
+                    <select
+                      id="p2p-role-select"
+                      value={localRole}
+                      onChange={(e) => {
+                        const r = e.target.value as P2PPeerRole;
+                        setLocalRole(r);
+                        dispatchP2PEvent({
+                          eventId: `role-${localPeer.id}-${Date.now()}`,
+                          type: 'peer:role',
+                          peerId: localPeer.id,
+                          role: r,
+                        });
+                      }}
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    >
+                      <option value="lead">Tech Lead</option>
+                      <option value="reviewer">Code Reviewer</option>
+                      <option value="developer">Developer</option>
+                      <option value="observer">Observer</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      aria-label="New PR title"
+                      value={prTitleInput}
+                      onChange={(e) => setPrTitleInput(e.target.value)}
+                      placeholder="Open PR title from current code..."
+                      className="w-56 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const title = prTitleInput.trim() || `PR #${activeReviews.length + 1}: Live code update`;
+                        dispatchP2PEvent({
+                          eventId: `pr-create-${Date.now()}`,
+                          type: 'review:create',
+                          review: {
+                            id: `pr-${Date.now()}`,
+                            title,
+                            branch: `feat/${roomId.slice(0, 12)}`,
+                            baselineCode: activePr?.baselineCode ?? '# baseline snapshot',
+                            authorName: localPeer.name,
+                            verdict: 'open',
+                            comments: [],
+                            updatedAt: Date.now(),
+                          },
+                        });
+                        setPrTitleInput('');
+                      }}
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 whitespace-nowrap"
+                    >
+                      Open PR Snapshot
+                    </button>
+                  </div>
+                </div>
+
+                {activePr ? (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
+                          {activePr.title}
+                        </h2>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                          Branch: <code className="font-mono">{activePr.branch}</code> · Author: {activePr.authorName} · Verdict:{' '}
+                          <span
+                            className={`font-semibold ${
+                              activePr.verdict === 'approved'
+                                ? 'text-emerald-600'
+                                : activePr.verdict === 'changes_requested'
+                                  ? 'text-rose-600'
+                                  : 'text-amber-600'
+                            }`}
+                          >
+                            {activePr.verdict.toUpperCase()}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            dispatchP2PEvent({
+                              eventId: `pr-verdict-ok-${Date.now()}`,
+                              type: 'review:verdict',
+                              reviewId: activePr.id,
+                              verdict: 'approved',
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                        >
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Approve PR</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            dispatchP2PEvent({
+                              eventId: `pr-verdict-chg-${Date.now()}`,
+                              type: 'review:verdict',
+                              reviewId: activePr.id,
+                              verdict: 'changes_requested',
+                            })
+                          }
+                          className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300"
+                        >
+                          Request Changes
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Unified CRDT Live Diff */}
+                    <div className="max-h-60 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-3 font-mono text-xs leading-6">
+                      {diffLines.map((row, idx) => (
+                        <div
+                          key={idx}
+                          className={`flex items-start gap-2 rounded px-2 ${
+                            row.type === 'added'
+                              ? 'bg-emerald-950/60 text-emerald-300'
+                              : row.type === 'removed'
+                                ? 'bg-rose-950/60 text-rose-300'
+                                : 'text-slate-400'
+                          }`}
+                        >
+                          <span className="w-6 shrink-0 select-none text-right text-slate-600 tabular-nums">
+                            {idx + 1}
+                          </span>
+                          <span className="w-3 shrink-0 font-bold">
+                            {row.type === 'added' ? '+' : row.type === 'removed' ? '-' : ' '}
+                          </span>
+                          <span className="whitespace-pre-wrap break-all">{row.line || ' '}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Inline Review Comments */}
+                    <div className="space-y-2.5">
+                      <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                        Review Discussion ({activePr.comments.length})
+                      </h3>
+                      <div className="space-y-2">
+                        {activePr.comments.map((c) => (
+                          <div
+                            key={c.id}
+                            className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-950"
+                          >
+                            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                              <span className="font-semibold text-slate-900 dark:text-white">
+                                {c.authorName} · Line {c.line}
+                              </span>
+                              <span className="font-mono">{c.fingerprint}</span>
+                            </div>
+                            <p className="mt-1 text-slate-700 dark:text-slate-200">{c.body}</p>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <input
+                          type="number"
+                          min={1}
+                          aria-label="Review line number"
+                          value={reviewLineInput}
+                          onChange={(e) => setReviewLineInput(Math.max(1, Number(e.target.value) || 1))}
+                          className="w-20 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                        />
+                        <input
+                          type="text"
+                          aria-label="Inline review comment"
+                          value={reviewBodyInput}
+                          onChange={(e) => setReviewBodyInput(e.target.value)}
+                          placeholder="Leave an inline code review comment on this line..."
+                          className="min-w-[200px] flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!reviewBodyInput.trim()) return;
+                            dispatchP2PEvent({
+                              eventId: `pr-cmt-${Date.now()}`,
+                              type: 'review:comment',
+                              reviewId: activePr.id,
+                              comment: {
+                                id: `rc-${Date.now()}`,
+                                line: reviewLineInput,
+                                authorName: localPeer.name,
+                                fingerprint: localPeer.fingerprint,
+                                body: reviewBodyInput.trim(),
+                                resolved: false,
+                                createdAt: Date.now(),
+                              },
+                            });
+                            setReviewBodyInput('');
+                          }}
+                          className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600"
+                        >
+                          Add Comment
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
+                    Open a Pull Request snapshot above to review shared code changes live.
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* TAB 3: Shared Live Vector Whiteboard */}
           {activeTab === 'board' && (
             <div className="space-y-4 p-5">
@@ -1662,115 +1914,354 @@ export function P2PCollabStudio({ locale = 'en' }: P2PCollabStudioProps) {
             </div>
           )}
 
-          {/* TAB 4: Sprint Tasks & Shared Files */}
-          {activeTab === 'tasks' && (
-            <div className="grid gap-6 p-5 md:grid-cols-2">
-              <div className="space-y-3">
-                <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-                  Shared P2P Sprint Tasks
-                </h2>
-                <div className="flex gap-2">
+          {/* TAB 4: Sprint Kanban Board & Shared Files */}
+          {activeTab === 'tasks' && (() => {
+            const totalSp = collabState.tasks.reduce((acc, t) => acc + (t.points ?? 2), 0);
+            const doneSp = collabState.tasks
+              .filter((t) => t.done || t.status === 'done')
+              .reduce((acc, t) => acc + (t.points ?? 2), 0);
+            const handleAddTask = () => {
+              if (!taskInput.trim()) return;
+              dispatchP2PEvent({
+                eventId: `task-add-${Date.now()}`,
+                type: 'task:add',
+                task: {
+                  id: `t-${Date.now()}`,
+                  title: taskInput.trim(),
+                  assignee: localPeer.name,
+                  done: false,
+                  status: 'backlog',
+                  points: taskPoints,
+                  createdAt: Date.now(),
+                },
+              });
+              setTaskInput('');
+            };
+
+            const handleExportTeamDossier = () => {
+              const payload = {
+                roomId,
+                exportedAt: new Date().toISOString(),
+                peers: peersList,
+                velocity: { completedSp: doneSp, totalSp },
+                tasks: collabState.tasks,
+                reviews: collabState.reviews ?? [],
+                polls: collabState.polls ?? [],
+              };
+              const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `proschool-team-sprint-${roomId}.json`;
+              a.click();
+              URL.revokeObjectURL(url);
+            };
+
+            const kanbanCols: { id: P2PTaskStatus; label: string }[] = [
+              { id: 'backlog', label: 'Backlog' },
+              { id: 'in_progress', label: 'In Progress' },
+              { id: 'review', label: 'In Review' },
+              { id: 'done', label: 'Done' },
+            ];
+
+            return (
+              <div className="space-y-6 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+                      Shared Sprint Kanban &amp; Story Points
+                    </h2>
+                    <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                      Sprint Velocity: {doneSp}/{totalSp} SP ({totalSp ? Math.round((doneSp / totalSp) * 100) : 0}%)
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setTaskViewMode('kanban')}
+                        className={`rounded-md px-2.5 py-1 text-xs font-medium ${
+                          taskViewMode === 'kanban' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white' : 'text-slate-500'
+                        }`}
+                      >
+                        Kanban
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTaskViewMode('list')}
+                        className={`rounded-md px-2.5 py-1 text-xs font-medium ${
+                          taskViewMode === 'list' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white' : 'text-slate-500'
+                        }`}
+                      >
+                        List
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleExportTeamDossier}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Export Sprint JSON</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Add Task Bar */}
+                <div className="flex flex-wrap gap-2">
                   <input
                     type="text"
                     aria-label="New shared sprint task"
                     value={taskInput}
                     onChange={(e) => setTaskInput(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && taskInput.trim()) {
-                        dispatchP2PEvent({
-                          eventId: `task-add-${Date.now()}`,
-                          type: 'task:add',
-                          task: {
-                            id: `t-${Date.now()}`,
-                            title: taskInput.trim(),
-                            assignee: localPeer.name,
-                            done: false,
-                            createdAt: Date.now(),
-                          },
-                        });
-                        setTaskInput('');
-                      }
+                      if (e.key === 'Enter') handleAddTask();
                     }}
                     placeholder="Add engineering task for team..."
-                    className="flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    className="min-w-[200px] flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                   />
+                  <select
+                    aria-label="Story points"
+                    value={taskPoints}
+                    onChange={(e) => setTaskPoints(Number(e.target.value))}
+                    className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  >
+                    {[1, 2, 3, 5, 8].map((pt) => (
+                      <option key={pt} value={pt}>
+                        {pt} SP
+                      </option>
+                    ))}
+                  </select>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (!taskInput.trim()) return;
-                      dispatchP2PEvent({
-                        eventId: `task-add-${Date.now()}`,
-                        type: 'task:add',
-                        task: {
-                          id: `t-${Date.now()}`,
-                          title: taskInput.trim(),
-                          assignee: localPeer.name,
-                          done: false,
-                          createdAt: Date.now(),
-                        },
-                      });
-                      setTaskInput('');
-                    }}
+                    onClick={handleAddTask}
                     className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 whitespace-nowrap shrink-0"
                   >
                     Add Task
                   </button>
                 </div>
 
-                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-                  {collabState.tasks.map((task) => (
-                    <li key={task.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                      <label className="flex cursor-pointer items-center gap-2.5 text-xs text-slate-800 dark:text-slate-100">
-                        <input
-                          type="checkbox"
-                          checked={task.done}
-                          onChange={() =>
-                            dispatchP2PEvent({
-                              eventId: `task-toggle-${task.id}-${Date.now()}`,
-                              type: 'task:toggle',
-                              taskId: task.id,
-                            })
-                          }
-                          className="h-4 w-4 accent-emerald-600"
-                        />
-                        <span className={task.done ? 'line-through text-slate-400' : 'font-medium'}>
-                          {task.title}
-                        </span>
-                      </label>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400">{task.assignee}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="space-y-3">
-                <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-                  Shared P2P File Artifacts (SHA-256 Verified)
-                </h2>
-                {collabState.files.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                    Use &quot;Share File via P2P&quot; in the sidebar to compute SHA-256 digest and share a file artifact with peers.
+                {taskViewMode === 'kanban' ? (
+                  <div className="grid gap-3 md:grid-cols-4">
+                    {kanbanCols.map((col) => {
+                      const colTasks = collabState.tasks.filter(
+                        (t) => (t.status ?? (t.done ? 'done' : 'backlog')) === col.id
+                      );
+                      return (
+                        <div
+                          key={col.id}
+                          className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950"
+                        >
+                          <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+                            <span>{col.label}</span>
+                            <span className="font-mono text-[11px] tabular-nums text-slate-400">
+                              {colTasks.length}
+                            </span>
+                          </div>
+                          <div className="space-y-2">
+                            {colTasks.map((task) => (
+                              <div
+                                key={task.id}
+                                className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs dark:border-slate-800 dark:bg-slate-900"
+                              >
+                                <div className="font-medium text-slate-900 dark:text-white">{task.title}</div>
+                                <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] text-slate-500">
+                                  <span>{task.assignee}</span>
+                                  <span>{task.points ?? 2} SP</span>
+                                </div>
+                                <select
+                                  aria-label={`Move task ${task.title}`}
+                                  value={task.status ?? (task.done ? 'done' : 'backlog')}
+                                  onChange={(e) =>
+                                    dispatchP2PEvent({
+                                      eventId: `task-st-${task.id}-${Date.now()}`,
+                                      type: 'task:status',
+                                      taskId: task.id,
+                                      status: e.target.value as P2PTaskStatus,
+                                    })
+                                  }
+                                  className="mt-2 w-full rounded border border-slate-200 bg-slate-50 px-1.5 py-1 text-[11px] text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
+                                >
+                                  {kanbanCols.map((opt) => (
+                                    <option key={opt.id} value={opt.id}>
+                                      {opt.label}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : (
-                  <ul className="space-y-2.5">
-                    {collabState.files.map((file) => (
-                      <li
-                        key={file.id}
-                        className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950"
-                      >
-                        <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-900 dark:text-white">
-                          <span>{file.name}</span>
-                          <span className="font-mono text-[11px] tabular-nums text-emerald-700 dark:text-emerald-400">
-                            {file.sizeBytes} B · SHA256 {file.sha256Prefix}
+                  <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+                    {collabState.tasks.map((task) => (
+                      <li key={task.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                        <label className="flex cursor-pointer items-center gap-2.5 text-xs text-slate-800 dark:text-slate-100">
+                          <input
+                            type="checkbox"
+                            checked={task.done}
+                            onChange={() =>
+                              dispatchP2PEvent({
+                                eventId: `task-toggle-${task.id}-${Date.now()}`,
+                                type: 'task:toggle',
+                                taskId: task.id,
+                              })
+                            }
+                            className="h-4 w-4 accent-emerald-600"
+                          />
+                          <span className={task.done ? 'line-through text-slate-400' : 'font-medium'}>
+                            {task.title}
                           </span>
-                        </div>
-                        <pre className="mt-2 max-h-24 overflow-auto rounded bg-slate-900 p-2 font-mono text-[10px] text-slate-300">
-                          {file.contentPreview}
-                        </pre>
+                        </label>
+                        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                          {task.assignee} · {task.points ?? 2} SP
+                        </span>
                       </li>
                     ))}
                   </ul>
                 )}
+
+                <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+                  <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+                    Shared P2P File Artifacts (SHA-256 Verified)
+                  </h2>
+                  {collabState.files.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                      Use &quot;Share File via P2P&quot; in the sidebar to compute SHA-256 digest and share a file artifact with peers.
+                    </div>
+                  ) : (
+                    <ul className="grid gap-3 md:grid-cols-2">
+                      {collabState.files.map((file) => (
+                        <li
+                          key={file.id}
+                          className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-900 dark:text-white">
+                            <span>{file.name}</span>
+                            <span className="font-mono text-[11px] tabular-nums text-emerald-700 dark:text-emerald-400">
+                              {file.sizeBytes} B · SHA256 {file.sha256Prefix}
+                            </span>
+                          </div>
+                          <pre className="mt-2 max-h-24 overflow-auto rounded bg-slate-900 p-2 font-mono text-[10px] text-slate-300">
+                            {file.contentPreview}
+                          </pre>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* TAB 5: Zero-Server Team Engineering Polls */}
+          {activeTab === 'polls' && (
+            <div className="space-y-5 p-5">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
+                <h2 className="mb-2.5 font-display text-sm font-bold text-slate-900 dark:text-white">
+                  Launch Zero-Server Team Architecture Poll
+                </h2>
+                <div className="grid gap-2.5 sm:grid-cols-12">
+                  <input
+                    type="text"
+                    aria-label="Team poll question"
+                    value={pollQuestion}
+                    onChange={(e) => setPollQuestion(e.target.value)}
+                    placeholder="Ask team a technical or release question..."
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 sm:col-span-6 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  />
+                  <input
+                    type="text"
+                    aria-label="Team poll options"
+                    value={pollOptionsInput}
+                    onChange={(e) => setPollOptionsInput(e.target.value)}
+                    placeholder="Comma-separated options..."
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 sm:col-span-4 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const opts = pollOptionsInput
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean);
+                      if (!pollQuestion.trim() || opts.length < 2) return;
+                      dispatchP2PEvent({
+                        eventId: `poll-${Date.now()}`,
+                        type: 'poll:create',
+                        poll: {
+                          id: `poll-${Date.now()}`,
+                          question: pollQuestion.trim(),
+                          createdBy: localPeer.name,
+                          options: opts.map((label, idx) => ({
+                            id: `opt-${Date.now()}-${idx}`,
+                            label,
+                            votes: [],
+                          })),
+                          createdAt: Date.now(),
+                        },
+                      });
+                      setPollQuestion('');
+                    }}
+                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 sm:col-span-2"
+                  >
+                    Create Poll
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {(collabState.polls ?? []).map((poll) => {
+                  const totalVotes = poll.options.reduce((sum, o) => sum + o.votes.length, 0);
+                  return (
+                    <div
+                      key={poll.id}
+                      className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">{poll.question}</h3>
+                        <span className="font-mono text-xs tabular-nums text-slate-500">
+                          {totalVotes} vote(s) · By {poll.createdBy}
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        {poll.options.map((opt) => {
+                          const voted = opt.votes.includes(localPeer.id);
+                          const pct = totalVotes > 0 ? Math.round((opt.votes.length / totalVotes) * 100) : 0;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                dispatchP2PEvent({
+                                  eventId: `vote-${poll.id}-${opt.id}-${localPeer.id}-${Date.now()}`,
+                                  type: 'poll:vote',
+                                  pollId: poll.id,
+                                  optionId: opt.id,
+                                  peerId: localPeer.id,
+                                })
+                              }
+                              className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-xs transition-colors ${
+                                voted
+                                  ? 'border-emerald-600 bg-emerald-50 font-semibold text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200'
+                                  : 'border-slate-200 text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:text-slate-300'
+                              }`}
+                            >
+                              <span>{opt.label}</span>
+                              <span className="font-mono tabular-nums">
+                                {opt.votes.length} ({pct}%)
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
