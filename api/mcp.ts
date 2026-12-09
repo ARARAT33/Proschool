@@ -52,7 +52,7 @@ async function processPayload(payload: unknown) {
       if (isMcpNotification(item)) {
         await handleMcpJsonRpc(item as Parameters<typeof handleMcpJsonRpc>[0], { allowCodeExecution: false });
       } else {
-        responses.push(await handleMcpJsonRpc(item as Parameters<typeof handleMcpJsonRpc>[0]));
+        responses.push(await handleMcpJsonRpc(item as Parameters<typeof handleMcpJsonRpc>[0], { allowCodeExecution: false }));
       }
     }
     return responses.length ? { notificationOnly: false, body: responses } : { notificationOnly: true, body: null };
@@ -65,7 +65,7 @@ async function processPayload(payload: unknown) {
 
   return {
     notificationOnly: false,
-    body: await handleMcpJsonRpc(payload as Parameters<typeof handleMcpJsonRpc>[0]),
+    body: await handleMcpJsonRpc(payload as Parameters<typeof handleMcpJsonRpc>[0], { allowCodeExecution: false }),
   };
 }
 
