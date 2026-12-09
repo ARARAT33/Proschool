@@ -1,0 +1,414 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-09",
+  "plugins": [
+    {
+      "id": "text-cleaner",
+      "name": "Text Cleaner",
+      "category": "Text",
+      "description": "Trim whitespace, normalize line endings, and remove empty lines.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "trim"
+        },
+        {
+          "op": "normalize-newlines"
+        },
+        {
+          "op": "remove-empty-lines"
+        }
+      ]
+    },
+    {
+      "id": "case-converter",
+      "name": "Case Converter",
+      "category": "Text",
+      "description": "Convert text to uppercase, lowercase, title case, or sentence case.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "trim"
+        },
+        {
+          "op": "title-case"
+        }
+      ]
+    },
+    {
+      "id": "slug-maker",
+      "name": "URL Slug Maker",
+      "category": "Web",
+      "description": "Create clean URL slugs from titles and headings.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "trim"
+        },
+        {
+          "op": "slugify"
+        }
+      ]
+    },
+    {
+      "id": "line-deduplicator",
+      "name": "Line Deduplicator",
+      "category": "Text",
+      "description": "Remove duplicate lines while preserving their original order.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "normalize-newlines"
+        },
+        {
+          "op": "dedupe-lines"
+        }
+      ]
+    },
+    {
+      "id": "line-sorter",
+      "name": "Line Sorter",
+      "category": "Text",
+      "description": "Sort lines alphabetically and case-insensitively.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "normalize-newlines"
+        },
+        {
+          "op": "sort-lines"
+        }
+      ]
+    },
+    {
+      "id": "word-counter",
+      "name": "Word & Character Counter",
+      "category": "Text",
+      "description": "Produce a compact word, line, character, and reading-time report.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "word-report"
+        }
+      ]
+    },
+    {
+      "id": "url-extractor",
+      "name": "URL Extractor",
+      "category": "Web",
+      "description": "Find and list unique HTTP and HTTPS links in pasted text.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "extract-urls"
+        }
+      ]
+    },
+    {
+      "id": "email-extractor",
+      "name": "Email Extractor",
+      "category": "Text",
+      "description": "Find email-shaped strings in a text block. Results stay in the browser.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "extract-emails"
+        }
+      ]
+    },
+    {
+      "id": "markdown-toc",
+      "name": "Markdown Contents Builder",
+      "category": "Writing",
+      "description": "Generate a table of contents from Markdown headings.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "markdown-toc"
+        }
+      ]
+    },
+    {
+      "id": "markdown-links",
+      "name": "Markdown Link Extractor",
+      "category": "Writing",
+      "description": "Extract Markdown link labels and destinations.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "extract-markdown-links"
+        }
+      ]
+    },
+    {
+      "id": "json-prettifier",
+      "name": "JSON Prettifier",
+      "category": "Data",
+      "description": "Validate and pretty-print JSON with readable indentation.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "json-pretty"
+        }
+      ]
+    },
+    {
+      "id": "json-minifier",
+      "name": "JSON Minifier",
+      "category": "Data",
+      "description": "Validate and minify JSON for compact storage or transfer.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "json-minify"
+        }
+      ]
+    },
+    {
+      "id": "json-key-list",
+      "name": "JSON Key Explorer",
+      "category": "Data",
+      "description": "List the top-level keys of a JSON object.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "json-keys"
+        }
+      ]
+    },
+    {
+      "id": "json-flattener",
+      "name": "JSON Flattener",
+      "category": "Data",
+      "description": "Flatten nested JSON objects into dot-separated key paths.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "json-flatten"
+        }
+      ]
+    },
+    {
+      "id": "csv-json",
+      "name": "CSV to JSON",
+      "category": "Data",
+      "description": "Convert a CSV table into a JSON array of records.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "csv-to-json"
+        }
+      ]
+    },
+    {
+      "id": "json-csv",
+      "name": "JSON to CSV",
+      "category": "Data",
+      "description": "Convert an array of JSON objects into CSV text.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "json-to-csv"
+        }
+      ]
+    },
+    {
+      "id": "base64-encoder",
+      "name": "Base64 Encoder",
+      "category": "Encoding",
+      "description": "Encode UTF-8 text as Base64.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "base64-encode"
+        }
+      ]
+    },
+    {
+      "id": "base64-decoder",
+      "name": "Base64 Decoder",
+      "category": "Encoding",
+      "description": "Decode Base64 into UTF-8 text.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "base64-decode"
+        }
+      ]
+    },
+    {
+      "id": "url-encoder",
+      "name": "URL Component Encoder",
+      "category": "Encoding",
+      "description": "Percent-encode text for safe use inside a URL component.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "url-encode"
+        }
+      ]
+    },
+    {
+      "id": "url-decoder",
+      "name": "URL Component Decoder",
+      "category": "Encoding",
+      "description": "Decode percent-encoded URL component text.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "url-decode"
+        }
+      ]
+    },
+    {
+      "id": "html-escaper",
+      "name": "HTML Escaper",
+      "category": "Web",
+      "description": "Escape HTML-sensitive characters to safely display text.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "html-escape"
+        }
+      ]
+    },
+    {
+      "id": "html-stripper",
+      "name": "HTML Text Extractor",
+      "category": "Web",
+      "description": "Strip HTML tags and normalize the remaining text.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "strip-html"
+        }
+      ]
+    },
+    {
+      "id": "text-reverser",
+      "name": "Text Reverser",
+      "category": "Text",
+      "description": "Reverse characters in the supplied text.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "reverse"
+        }
+      ]
+    },
+    {
+      "id": "unique-words",
+      "name": "Unique Word List",
+      "category": "Text",
+      "description": "Create a sorted unique word list from a text.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "unique-words"
+        }
+      ]
+    },
+    {
+      "id": "prefix-lines",
+      "name": "Line Prefixer",
+      "category": "Text",
+      "description": "Add a numbered prefix to each non-empty line.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "number-lines"
+        }
+      ]
+    },
+    {
+      "id": "markdown-checklist",
+      "name": "Checklist Generator",
+      "category": "Writing",
+      "description": "Turn each non-empty line into a Markdown checklist item.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "markdown-checklist"
+        }
+      ]
+    },
+    {
+      "id": "query-string-json",
+      "name": "Query String to JSON",
+      "category": "Web",
+      "description": "Convert a query string into a formatted JSON object.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "query-to-json"
+        }
+      ]
+    },
+    {
+      "id": "json-query-string",
+      "name": "JSON to Query String",
+      "category": "Web",
+      "description": "Convert a flat JSON object into URL query parameters.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "json-to-query"
+        }
+      ]
+    },
+    {
+      "id": "sha256",
+      "name": "SHA-256 Digest",
+      "category": "Security",
+      "description": "Calculate a SHA-256 digest locally using the Web Crypto API.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "sha256"
+        }
+      ]
+    },
+    {
+      "id": "text-wrap",
+      "name": "Text Wrapper",
+      "category": "Writing",
+      "description": "Wrap long lines at a chosen width while preserving paragraphs.",
+      "version": 1,
+      "inputLabel": "Input text",
+      "steps": [
+        {
+          "op": "wrap-80"
+        }
+      ]
+    }
+  ]
+}
