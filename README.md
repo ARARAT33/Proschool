@@ -1,0 +1,47 @@
+# PROSCHOOL
+
+PROSCHOOL is a browser-first software learning and engineering workspace. It combines programming lessons, a local IDE/playground, developer utilities, source research, an engineering-book reader, and a safe local plugin marketplace.
+
+## Working product areas
+
+- **Learning:** catalogued programming-language tracks, lessons, exercises, and local progress.
+- **IDE and tools:** browser-side code exercises, project scaffolds, diagnostics, and developer utilities.
+- **Books and research:** in-platform engineering monographs plus searches against Open Library, Google Books, and Crossref. Users can also add a custom JSON search endpoint and search supported text/code files locally.
+- **Plugins:** 30 starter declarative plugins run in the browser using an explicit operation allowlist. They cannot execute generated JavaScript, access the shell, read the filesystem, or make network requests.
+- **PWA:** installable web app with offline precaching, including the plugin registry.
+- **MCP:** local stdio transport for MCP clients without hosting, plus a stateless HTTP function adapter for deployments that support Node.js functions.
+
+## Run locally
+
+Requirements: Node.js 22+ (or Bun) and package installation.
+
+```bash
+npm install
+npm run dev
+```
+
+Build and verify:
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+## MCP setup
+
+- **No-host local MCP:** run `npm run mcp:stdio` and configure your MCP client to launch that command from this repository folder. See [MCP deployment](docs/MCP_DEPLOYMENT.md).
+- **Remote MCP:** deploy the included `api/mcp.ts` Node.js Function with the included `vercel.json`. Static hosts such as GitHub Pages and the current AI Studio static deployment cannot execute MCP POST requests.
+- Remote MCP deliberately does not expose the browser code runner. Arbitrary code execution is kept in the user's browser IDE and is not executed inside a public Node.js function.
+
+## Plugin factory
+
+The optional hourly workflow is in `.github/workflows/plugin-factory.yml`. Add a repository Actions secret named `GEMINI_API_KEY` to enable it. The default model is `gemini-3.5-flash-lite`; you can override it with the `GEMINI_MODEL` repository variable. The workflow validates each declarative plugin and only updates the JSON registry. See [Plugin system](docs/PLUGIN_SYSTEM.md).
+
+The workflow can skip runs when no key is configured, the API quota is unavailable, or the generated plugin is invalid or duplicated. Gemini free-tier access is account- and project-dependent.
+
+## Important boundaries
+
+PROSCHOOL is not yet a universal remote computer-control agent. A web page cannot safely or reliably perform arbitrary operating-system shell commands, install software, or control other applications without a permissioned local agent. The local stdio MCP transport is the foundation for that direction; any future shell/filesystem actions must use explicit permissions, confirmation for destructive operations, and an auditable allowlist.
+
+Custom web sources must permit browser CORS access. File search currently reads text and code formats locally; it does not upload files to a server or parse arbitrary binary/PDF files.
