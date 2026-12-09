@@ -10,12 +10,13 @@
     "discovery": "/mcp.json"
   },
   "capabilities": {
-    "tools": 9,
+    "tools": 10,
     "resources": 4,
     "prompts": 3
   },
   "tools": [
     "proschool_search_catalog",
+    "proschool_search_sources",
     "proschool_get_curriculum",
     "proschool_execute_code",
     "proschool_ide_diagnostics",
