@@ -2,7 +2,7 @@ import { ExternalLink, FileText, Globe, LoaderCircle, Search, Upload, X } from '
 import { useMemo, useState } from 'react';
 import type { PlatformLocale } from '../types/proschool';
 
-type ResearchProvider = 'openlibrary' | 'googlebooks' | 'crossref' | 'custom';
+type ResearchProvider = 'openlibrary' | 'googlebooks' | 'crossref' | 'wikipedia' | 'custom';
 type ResearchResult = {
   id: string;
   title: string;
@@ -149,6 +149,27 @@ export function ResearchStudio({ locale = 'en' }: ResearchStudioProps) {
             const info = item.volumeInfo ?? {};
             return { id: String(item.id), title: String(info.title ?? 'Untitled'), authors: cleanText(info.authors ?? []), year: String(info.publishedDate ?? ''), source: 'Google Books', url: String(info.infoLink ?? `https://books.google.com/books?id=${item.id}`), description: cleanText(info.description ?? ''), languages: info.language ? [String(info.language)] : [] };
           });
+        } else if (provider === 'wikipedia') {
+          const url = new URL('https://en.wikipedia.org/w/api.php');
+          url.searchParams.set('action', 'query');
+          url.searchParams.set('list', 'search');
+          url.searchParams.set('srsearch', term);
+          url.searchParams.set('srlimit', '24');
+          url.searchParams.set('format', 'json');
+          url.searchParams.set('origin', '*');
+          const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+          if (!response.ok) throw new Error(`Wikipedia returned HTTP ${response.status}`);
+          const data = await response.json();
+          next = (data.query?.search ?? []).map((item: any) => ({
+            id: String(item.pageid),
+            title: String(item.title ?? 'Untitled'),
+            authors: 'Wikipedia contributors',
+            year: item.timestamp ? String(item.timestamp).slice(0, 10) : '',
+            source: 'Wikipedia',
+            url: `https://en.wikipedia.org/?curid=${item.pageid}`,
+            description: cleanText(item.snippet ?? ''),
+            languages: ['en'],
+          }));
         } else if (provider === 'crossref') {
           const url = new URL('https://api.crossref.org/works');
           url.searchParams.set('query.bibliographic', term);
@@ -203,6 +224,7 @@ export function ResearchStudio({ locale = 'en' }: ResearchStudioProps) {
             <option value="openlibrary">Open Library · books</option>
             <option value="googlebooks">Google Books</option>
             <option value="crossref">Crossref · research</option>
+            <option value="wikipedia">Wikipedia · web articles</option>
             <option value="custom">{isHy ? 'Իմ աղբյուրը (JSON API)' : 'My source (JSON API)'}</option>
           </select>
         </label>
