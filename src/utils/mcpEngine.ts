@@ -102,7 +102,7 @@ export const PROSCHOOL_MCP_TOOLS: McpToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        provider: { type: 'string', description: 'Public source catalog to query', enum: ['openlibrary', 'googlebooks', 'crossref'] },
+        provider: { type: 'string', description: 'Public source catalog to query', enum: ['openlibrary', 'googlebooks', 'crossref', 'wikipedia'] },
         query: { type: 'string', description: 'Book title, author, subject, DOI topic, or research phrase' },
         limit: { type: 'number', description: 'Maximum results (1-20)' },
       },
@@ -611,7 +611,7 @@ async function executeMcpTool(name: string, args: Record<string, unknown>): Prom
       const provider = String(args.provider ?? 'openlibrary');
       const query = String(args.query ?? '').trim();
       if (!query) throw new Error('A non-empty source search query is required.');
-      if (!['openlibrary', 'googlebooks', 'crossref'].includes(provider)) {
+      if (!['openlibrary', 'googlebooks', 'crossref', 'wikipedia'].includes(provider)) {
         throw new Error(`Unsupported public source provider '${provider}'.`);
       }
       const limit = Math.min(20, Math.max(1, Number(args.limit) || 10));
@@ -629,6 +629,14 @@ async function executeMcpTool(name: string, args: Record<string, unknown>): Prom
           endpoint.searchParams.set('q', query);
           endpoint.searchParams.set('maxResults', String(limit));
           endpoint.searchParams.set('printType', 'books');
+        } else if (provider === 'wikipedia') {
+          endpoint = new URL('https://en.wikipedia.org/w/api.php');
+          endpoint.searchParams.set('action', 'query');
+          endpoint.searchParams.set('list', 'search');
+          endpoint.searchParams.set('srsearch', query);
+          endpoint.searchParams.set('srlimit', String(limit));
+          endpoint.searchParams.set('format', 'json');
+          endpoint.searchParams.set('origin', '*');
         } else {
           endpoint = new URL('https://api.crossref.org/works');
           endpoint.searchParams.set('query.bibliographic', query);
@@ -664,6 +672,15 @@ async function executeMcpTool(name: string, args: Record<string, unknown>): Prom
               url: info.infoLink ?? `https://books.google.com/books?id=${item.id}`,
             };
           });
+        } else if (provider === 'wikipedia') {
+          results = (data.query?.search ?? []).slice(0, limit).map((item: any) => ({
+            title: item.title ?? 'Untitled',
+            authors: 'Wikipedia contributors',
+            year: item.timestamp ? String(item.timestamp).slice(0, 10) : null,
+            description: String(item.snippet ?? '').replace(/<[^>]*>/g, ' '),
+            source: 'Wikipedia',
+            url: `https://en.wikipedia.org/?curid=${item.pageid}`,
+          }));
         } else {
           results = (data.message?.items ?? []).slice(0, limit).map((item: any) => ({
             title: item.title?.[0] ?? 'Untitled publication',
