@@ -97,6 +97,19 @@ export const PROSCHOOL_MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
+    name: 'proschool_search_sources',
+    description: 'Search selected public book and scholarly catalogs (Open Library, Google Books, or Crossref) and return source links, authors, publication dates, and descriptions.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        provider: { type: 'string', description: 'Public source catalog to query', enum: ['openlibrary', 'googlebooks', 'crossref'] },
+        query: { type: 'string', description: 'Book title, author, subject, DOI topic, or research phrase' },
+        limit: { type: 'number', description: 'Maximum results (1-20)' },
+      },
+      required: ['provider', 'query'],
+    },
+  },
+  {
     name: 'proschool_get_curriculum',
     description:
       'Retrieve the available lesson outline, difficulty, complexity notes, common pitfalls, and starter code for a catalogued programming language.',
@@ -300,7 +313,7 @@ export async function handleMcpJsonRpc(request: McpJsonRpcRequest): Promise<McpJ
             version: '2.1.0',
           },
           instructions:
-            'PROSCHOOL MCP Server. Use proschool_search_catalog, proschool_get_curriculum, proschool_get_book, proschool_execute_code, proschool_ide_diagnostics, proschool_generate_blueprint, proschool_developer_tools, proschool_ai_train_mlp, and proschool_verify_credential.',
+            'PROSCHOOL MCP Server. Use proschool_search_catalog, proschool_search_sources, proschool_get_curriculum, proschool_get_book, proschool_execute_code, proschool_ide_diagnostics, proschool_generate_blueprint, proschool_developer_tools, proschool_ai_train_mlp, and proschool_verify_credential.',
         },
       };
     }
@@ -584,6 +597,79 @@ async function executeMcpTool(name: string, args: Record<string, unknown>): Prom
         limit
       );
       return { query: q, count: hits.length, hits };
+    }
+
+    case 'proschool_search_sources': {
+      const provider = String(args.provider ?? 'openlibrary');
+      const query = String(args.query ?? '').trim();
+      if (!query) throw new Error('A non-empty source search query is required.');
+      if (!['openlibrary', 'googlebooks', 'crossref'].includes(provider)) {
+        throw new Error(`Unsupported public source provider '${provider}'.`);
+      }
+      const limit = Math.min(20, Math.max(1, Number(args.limit) || 10));
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12_000);
+      try {
+        let endpoint: URL;
+        if (provider === 'openlibrary') {
+          endpoint = new URL('https://openlibrary.org/search.json');
+          endpoint.searchParams.set('q', query);
+          endpoint.searchParams.set('limit', String(limit));
+          endpoint.searchParams.set('fields', 'key,title,author_name,first_publish_year,language,edition_count');
+        } else if (provider === 'googlebooks') {
+          endpoint = new URL('https://www.googleapis.com/books/v1/volumes');
+          endpoint.searchParams.set('q', query);
+          endpoint.searchParams.set('maxResults', String(limit));
+          endpoint.searchParams.set('printType', 'books');
+        } else {
+          endpoint = new URL('https://api.crossref.org/works');
+          endpoint.searchParams.set('query.bibliographic', query);
+          endpoint.searchParams.set('rows', String(limit));
+        }
+        const response = await fetch(endpoint, {
+          signal: controller.signal,
+          headers: { Accept: 'application/json', 'User-Agent': 'PROSCHOOL/1.0 (public catalog search)' },
+        });
+        if (!response.ok) throw new Error(`${provider} returned HTTP ${response.status}.`);
+        const data = await response.json() as Record<string, any>;
+        let results: Record<string, unknown>[] = [];
+        if (provider === 'openlibrary') {
+          results = (data.docs ?? []).slice(0, limit).map((item: any) => ({
+            title: item.title ?? 'Untitled',
+            authors: item.author_name ?? [],
+            year: item.first_publish_year ?? null,
+            languages: item.language ?? [],
+            editions: item.edition_count ?? null,
+            source: 'Open Library',
+            url: item.key ? `https://openlibrary.org${item.key}` : 'https://openlibrary.org',
+          }));
+        } else if (provider === 'googlebooks') {
+          results = (data.items ?? []).slice(0, limit).map((item: any) => {
+            const info = item.volumeInfo ?? {};
+            return {
+              title: info.title ?? 'Untitled',
+              authors: info.authors ?? [],
+              year: info.publishedDate ?? null,
+              languages: info.language ? [info.language] : [],
+              description: info.description ?? '',
+              source: 'Google Books',
+              url: info.infoLink ?? `https://books.google.com/books?id=${item.id}`,
+            };
+          });
+        } else {
+          results = (data.message?.items ?? []).slice(0, limit).map((item: any) => ({
+            title: item.title?.[0] ?? 'Untitled publication',
+            authors: (item.author ?? []).map((author: any) => [author.given, author.family].filter(Boolean).join(' ')),
+            year: item.published?.['date-parts']?.[0]?.[0] ?? null,
+            doi: item.DOI ?? null,
+            source: 'Crossref',
+            url: item.URL ?? (item.DOI ? `https://doi.org/${item.DOI}` : 'https://search.crossref.org'),
+          }));
+        }
+        return { provider, query, count: results.length, results };
+      } finally {
+        clearTimeout(timeout);
+      }
     }
 
     case 'proschool_get_curriculum': {
