@@ -279,6 +279,7 @@ export async function invokeExternalByokProvider(params: {
   projectContext: string;
   activeFilePath: string;
   activeFileContent: string;
+  personalInstructions?: string;
 }): Promise<ByokAssistantResponse> {
   const meta = BYOK_PROVIDERS.find((p) => p.id === params.config.provider) ?? BYOK_PROVIDERS[0];
   if (meta.requiresKey && !params.config.apiKey.trim()) {
@@ -292,7 +293,8 @@ export async function invokeExternalByokProvider(params: {
   }
 
   const role = AI_SPECIALIST_ROLES.find((r) => r.id === params.roleId) ?? AI_SPECIALIST_ROLES[0];
-  const systemMsg = `You are a ${role.label} (${role.focus}) in PROSCHOOL. Task mode: ${params.mode}. Return concise engineering guidance and optionally a single fenced code block if suggesting edits to ${params.activeFilePath}.`;
+  const personalization = params.personalInstructions?.trim().slice(0, 4000) || 'Be accurate, practical, and preserve existing functionality.';
+  const systemMsg = `You are a ${role.label} (${role.focus}) in PROSCHOOL. Task mode: ${params.mode}. Return concise engineering guidance and optionally a single fenced code block if suggesting edits to ${params.activeFilePath}. Follow these user preferences unless they conflict with safety or correctness:\n${personalization}`;
   const userMsg = `${params.prompt}\n\n${params.projectContext}`;
 
   try {
