@@ -101,7 +101,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     sendJson(res, 200, {
       protocolVersion: MCP_PROTOCOL_VERSION,
       serverInfo: { name: 'proschool-mcp', version: '2.2.0' },
-      tools: PROSCHOOL_MCP_TOOLS,
+      tools: PROSCHOOL_MCP_TOOLS.filter((tool) => tool.name !== 'proschool_execute_code'),
       resources: PROSCHOOL_MCP_RESOURCES,
       prompts: PROSCHOOL_MCP_PROMPTS,
     });
