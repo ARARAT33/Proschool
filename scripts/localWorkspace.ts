@@ -25,7 +25,7 @@ const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_WRITE_BYTES = 1024 * 1024;
 const isSensitivePath = (value: string) => {
   const name = path.basename(value).toLocaleLowerCase();
-  return name === '.env' || name.startsWith('.env.') || /^(credentials|secrets)(\\.|$)/.test(name) || /(^id_rsa|^id_ed25519|\\.(pem|key|p12|pfx|keystore|token|secret)$)/.test(name);
+  return name === '.env' || name.startsWith('.env.') || /^(credentials|secrets)(\.|$)/.test(name) || /(^id_rsa|^id_ed25519|\.(pem|key|p12|pfx|keystore|token|secret)$)/.test(name);
 };
 
 function workspaceRoot() {
