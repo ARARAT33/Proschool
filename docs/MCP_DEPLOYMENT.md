@@ -2,6 +2,37 @@
 
 The browser application is a static Vite/PWA build. A static host can serve the UI and service worker, but it cannot execute an HTTP JSON-RPC POST handler. Returning `index.html` with HTTP 200 from `/mcp` is not an MCP server.
 
+## Cloudflare deployment (Worker + static assets)
+
+On Cloudflare, `api/mcp.ts` (a Vercel-style Node function) cannot run. This repository instead ships a web-standard Cloudflare Worker endpoint plus a `wrangler.jsonc` that serves the static Vite/PWA build and the live MCP endpoint from the same domain:
+
+- `worker/index.ts` — Worker entry (default `fetch` handler only, as required by workerd).
+- `worker/mcp-worker.ts` — full Streamable HTTP MCP implementation on `Request`/`Response` web APIs: `POST /mcp` JSON-RPC (single, batch, notifications → 202, SSE-accepting clients), `GET /mcp?manifest=1` / `?tools=1` / `?openapi=1`, CORS, 2 MB body guard, and the same no-remote-code-execution policy as every other transport.
+- `wrangler.jsonc` — serves `./dist` as static assets with single-page-application fallback and routes `/mcp`, `/mcp/*`, `/mcp.json`, and `/.well-known/mcp.json` to the Worker first.
+
+Deploy (requires a Cloudflare account login):
+
+```bash
+npm install
+npm run deploy:cf
+```
+
+Develop locally against the real workerd runtime:
+
+```bash
+npm run cf:dev
+```
+
+After deployment, verify:
+
+- `GET /mcp?manifest=1` returns JSON discovery metadata.
+- `POST /mcp` with an MCP `initialize` request returns JSON-RPC, not HTML.
+- `POST /mcp` with `tools/list` returns the registered tools.
+- `POST /mcp` with `tools/call` executes a tool (e.g. `proschool_dns_lookup`).
+- Any other path serves the static app with SPA fallback (`index.html`).
+
+Then point Cursor, Claude, VS Code, Windsurf, or any MCP client at `https://<your-worker>.workers.dev/mcp` (or your custom domain).
+
 ## Vercel deployment (Node.js Function)
 
 This repository includes a stateless Streamable HTTP MCP handler at `api/mcp.ts` and rewrites for the public MCP routes. Deploy the repository to Vercel with the included `vercel.json` and the normal Vite build command. No database, API key, Cloudflare Worker, or persistent session store is needed for the current local-catalog tools.
@@ -31,7 +62,7 @@ Example initialize request:
 
 ## Static hosting limitation
 
-GitHub Pages, ordinary static hosting, and the current AI Studio static deployment cannot execute `api/mcp.ts`. The frontend's in-browser MCP bridge is useful to the running page, but it is not a publicly reachable remote MCP server for external clients. Keep the static site for the UI/PWA and point external MCP clients to the deployed function origin.
+GitHub Pages, ordinary static hosting, and the current AI Studio static deployment cannot execute `api/mcp.ts`. Use the Cloudflare Worker deployment above for a hosted live endpoint, or the downloadable standalone/bridge servers for zero-host use. The frontend's in-browser MCP bridge is useful to the running page, but it is not a publicly reachable remote MCP server for external clients. Keep the static site for the UI/PWA and point external MCP clients to the deployed function origin.
 
 ## Security and scope
 

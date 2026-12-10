@@ -1206,7 +1206,7 @@ async function runGuardedHttpRequest(args: Record<string, unknown>): Promise<unk
       contentType: response.headers.get('content-type') ?? null,
       headers: responseHeaders,
       bodyPreview: preview,
-      bodyBytes: Buffer.byteLength ? Buffer.byteLength(bodyText, 'utf8') : bodyText.length,
+      bodyBytes: new TextEncoder().encode(bodyText).length,
       truncated: bodyText.length > preview.length,
     };
   } catch (error) {

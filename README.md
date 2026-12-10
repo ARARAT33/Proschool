@@ -33,7 +33,8 @@ npm run build
 
 - **No-host local MCP (full toolset + local workspace):** run `npm run mcp:stdio` and configure your MCP client to launch that command from this repository folder. See [MCP deployment](docs/MCP_DEPLOYMENT.md).
 - **Static hosting / zero install:** download the **stdio Server (.mjs)** or **Local HTTP Bridge (.mjs)** from MCP Studio. Both execute the developer, data-transform, HTTP, DNS, and IP tools locally with zero npm dependencies and no server-side code.
-- **Remote MCP:** deploy the included `api/mcp.ts` Node.js Function with the included `vercel.json`. Static hosts such as GitHub Pages and the current AI Studio static deployment cannot execute MCP POST requests.
+- **Cloudflare (recommended for static hosting + live MCP):** the repo ships a Cloudflare Worker MCP endpoint (`worker/`) with `wrangler.jsonc` serving the static PWA build and the live `/mcp` Streamable HTTP endpoint from the same domain. Deploy with `npm run deploy:cf`; develop locally with `npm run cf:dev`. See [MCP deployment](docs/MCP_DEPLOYMENT.md).
+- **Remote MCP (Vercel):** alternatively deploy the included `api/mcp.ts` Node.js Function with the included `vercel.json`. Static hosts such as GitHub Pages and the current AI Studio static deployment cannot execute MCP POST requests.
 - Remote MCP deliberately does not expose the browser code runner. Arbitrary code execution is kept in the user's browser IDE and is not executed inside a public Node.js function.
 
 ## Plugin factory
