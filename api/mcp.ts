@@ -88,7 +88,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const origin = getOrigin(req);
     sendJson(res, 200, {
       name: 'proschool-mcp',
-      version: '2.2.0',
+      version: '3.0.0',
       protocolVersion: MCP_PROTOCOL_VERSION,
       server: { url: `${origin}/mcp` },
       endpoints: { streamableHttp: `${origin}/mcp`, tools: `${origin}/mcp/tools` },
@@ -100,7 +100,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (method === 'GET' && query.tools === '1') {
     sendJson(res, 200, {
       protocolVersion: MCP_PROTOCOL_VERSION,
-      serverInfo: { name: 'proschool-mcp', version: '2.2.0' },
+      serverInfo: { name: 'proschool-mcp', version: '3.0.0' },
       tools: PROSCHOOL_MCP_TOOLS.filter((tool) => tool.name !== 'proschool_execute_code'),
       resources: PROSCHOOL_MCP_RESOURCES,
       prompts: PROSCHOOL_MCP_PROMPTS,

@@ -1,19 +1,23 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 
 export const LOCAL_WORKSPACE_TOOL = {
   name: 'proschool_local_workspace',
-  description: 'Local-only workspace helper available only through the stdio MCP process. It can list/read/search files, write a file only after explicit confirmation flags, and run a small fixed set of read-only diagnostic commands. It cannot delete files or run arbitrary shell text.',
+  description: 'Local-only professional workspace helper available only through the stdio MCP process. It can list/read/search files, inspect file metadata and directory trees, read package.json scripts, run an allowlisted npm script only after explicit confirmation, and run a fixed set of read-only diagnostic commands. It cannot delete files or run arbitrary shell text.',
   inputSchema: {
     type: 'object',
     properties: {
-      action: { type: 'string', enum: ['list_files','read_file','search_text','write_file','git_status','git_diff_stat','git_log','node_version','python_version','bun_version'], description: 'Local workspace operation' },
+      action: { type: 'string', enum: ['list_files','read_file','search_text','write_file','file_stat','directory_tree','package_scripts','run_npm_script','env_info','git_status','git_diff_stat','git_log','node_version','python_version','bun_version'], description: 'Local workspace operation' },
       path: { type: 'string', description: 'Workspace-relative path' },
       query: { type: 'string', description: 'Literal text to search for' },
       content: { type: 'string', description: 'File content for write_file (max 1 MB)' },
+      script: { type: 'string', description: 'npm script name from package.json for run_npm_script' },
+      depth: { type: 'number', description: 'Maximum directory depth for directory_tree (1-4)' },
       confirmWrite: { type: 'boolean', description: 'Must be true to write a new file' },
       confirmOverwrite: { type: 'boolean', description: 'Must be true to overwrite an existing file' },
+      confirmRun: { type: 'boolean', description: 'Must be true to run an allowlisted npm script' },
       limit: { type: 'number', description: 'Maximum returned entries or matches (max 200)' },
     },
     required: ['action'],
@@ -80,9 +84,102 @@ function runReadOnlyCommand(action: string) {
   }
 }
 
-export async function executeLocalWorkspaceTool(args: Record<string, unknown>) {
+async function readPackageScripts() {
+  const pkgPath = path.join(workspaceRoot(), 'package.json');
+  const pkg = JSON.parse(await fs.readFile(pkgPath, 'utf8')) as { scripts?: Record<string, string>; name?: string; version?: string };
+  return { name: pkg.name ?? null, version: pkg.version ?? null, scripts: pkg.scripts ?? {} };
+}
+
+function runNpmScript(scriptName: string) {
+  if (!/^[a-z0-9:@_-]+$/i.test(scriptName)) throw new Error('npm script name contains unsupported characters.');
+  return execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', scriptName, '--silent'], {
+    cwd: workspaceRoot(),
+    encoding: 'utf8',
+    timeout: 600_000,
+    maxBuffer: 1024 * 1024,
+    windowsHide: true,
+    env: { ...process.env, npm_config_yes: 'false', CI: '1' },
+  }).trim();
+}
+
+export async function executeLocalWorkspaceTool(args: Record<string, unknown>): Promise<Record<string, any>> {
   const action = String(args.action ?? '');
   const limit = Math.max(1, Math.min(200, Number(args.limit) || 50));
+
+  if (action === 'file_stat') {
+    const targetPath = await safePath(String(args.path ?? ''));
+    if (isSensitivePath(targetPath)) throw new Error('Reading credential and secret files is blocked.');
+    const stat = await fs.stat(targetPath).catch(() => null);
+    if (!stat) throw new Error(`Path not found: ${path.relative(workspaceRoot(), targetPath) || '.'}`);
+    return {
+      path: path.relative(workspaceRoot(), targetPath) || '.',
+      type: stat.isDirectory() ? 'directory' : stat.isFile() ? 'file' : 'other',
+      sizeBytes: stat.size,
+      createdAt: stat.birthtime.toISOString(),
+      modifiedAt: stat.mtime.toISOString(),
+      permissions: (stat.mode & 0o777).toString(8),
+    };
+  }
+
+  if (action === 'directory_tree') {
+    const maxDepth = Math.min(4, Math.max(1, Number(args.depth) || 2));
+    const maxEntries = Math.min(400, Math.max(1, Number(args.limit) || 150));
+    const startDir = await safePath(String(args.path ?? '.'));
+    let visited = 0;
+    const walk = async (directory: string, depth: number): Promise<Record<string, unknown>[]> => {
+      const nodes: Record<string, unknown>[] = [];
+      if (depth > maxDepth || visited >= maxEntries) return nodes;
+      const entries = await fs.readdir(directory, { withFileTypes: true });
+      for (const entry of entries) {
+        if (visited >= maxEntries) break;
+        if (IGNORED.has(entry.name) || entry.isSymbolicLink() || isSensitivePath(entry.name)) continue;
+        visited += 1;
+        const full = path.join(directory, entry.name);
+        if (entry.isDirectory()) {
+          nodes.push({ name: entry.name, type: 'directory', children: await walk(full, depth + 1) });
+        } else if (entry.isFile()) {
+          nodes.push({ name: entry.name, type: 'file' });
+        }
+      }
+      return nodes;
+    };
+    return { path: path.relative(workspaceRoot(), startDir) || '.', truncated: visited >= maxEntries, entriesVisited: visited, tree: await walk(startDir, 1) };
+  }
+
+  if (action === 'package_scripts') {
+    return await readPackageScripts();
+  }
+
+  if (action === 'run_npm_script') {
+    if (args.confirmRun !== true) throw new Error('Set confirmRun=true to run an npm script. Only scripts already defined in package.json can be executed.');
+    const scriptName = String(args.script ?? '').trim();
+    if (!scriptName) throw new Error('Provide the npm script name to run (see the package_scripts action).');
+    const pkg = await readPackageScripts();
+    if (!pkg.scripts[scriptName]) {
+      throw new Error(`npm script '${scriptName}' is not defined in package.json. Available scripts: ${Object.keys(pkg.scripts).join(', ')}.`);
+    }
+    const output = runNpmScript(scriptName);
+    return { action, script: scriptName, truncated: output.length > 16_000, output: output.slice(0, 16_000) };
+  }
+
+  if (action === 'env_info') {
+    let gitBranch = null;
+    try {
+      gitBranch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: workspaceRoot(), encoding: 'utf8', timeout: 5000, windowsHide: true }).trim();
+    } catch {
+      gitBranch = null;
+    }
+    return {
+      platform: process.platform,
+      arch: process.arch,
+      nodeVersion: process.version,
+      cpus: os.cpus().length,
+      totalMemoryMb: Math.round(os.totalmem() / (1024 * 1024)),
+      freeMemoryMb: Math.round(os.freemem() / (1024 * 1024)),
+      workspace: workspaceRoot(),
+      gitBranch,
+    };
+  }
   if (['git_status','git_diff_stat','git_log','node_version','python_version','bun_version'].includes(action)) {
     return { action, output: runReadOnlyCommand(action) };
   }

@@ -10,7 +10,7 @@ PROSCHOOL is a browser-first software learning and engineering workspace. It com
 - **Books and research:** in-platform engineering monographs plus searches against Open Library, Google Books, Crossref, and Wikipedia. Users can also add a custom JSON search endpoint and search supported text/code files locally.
 - **Plugins:** 30 starter declarative plugins run in the browser using an explicit operation allowlist. They cannot execute generated JavaScript, access the shell, read the filesystem, or make network requests.
 - **PWA:** installable web app with offline precaching, including the plugin registry.
-- **MCP:** local stdio transport with guarded workspace file access and fixed read-only diagnostics, plus a stateless HTTP function adapter for deployments that support Node.js functions.
+- **MCP:** a full professional computer/network toolkit over MCP — 15 tools including guarded HTTP inspection, DNS-over-HTTPS, offline IPv4/IPv6 + CIDR analysis, a 26-operation data-transform suite (JSON/YAML/CSV/regex/UUID/hashes/diff), and 23 developer utilities (subnets, JWT, chmod, cron, security scan). Ships as a local stdio server (`npm run mcp:stdio`), a stateless HTTP function adapter for Node.js-capable deployments, and zero-dependency downloadable stdio/localhost-HTTP servers for pure static hosting.
 
 ## Run locally
 
@@ -31,8 +31,10 @@ npm run build
 
 ## MCP setup
 
-- **No-host local MCP:** run `npm run mcp:stdio` and configure your MCP client to launch that command from this repository folder. See [MCP deployment](docs/MCP_DEPLOYMENT.md).
-- **Remote MCP:** deploy the included `api/mcp.ts` Node.js Function with the included `vercel.json`. Static hosts such as GitHub Pages and the current AI Studio static deployment cannot execute MCP POST requests.
+- **No-host local MCP (full toolset + local workspace):** run `npm run mcp:stdio` and configure your MCP client to launch that command from this repository folder. See [MCP deployment](docs/MCP_DEPLOYMENT.md).
+- **Static hosting / zero install:** download the **stdio Server (.mjs)** or **Local HTTP Bridge (.mjs)** from MCP Studio. Both execute the developer, data-transform, HTTP, DNS, and IP tools locally with zero npm dependencies and no server-side code.
+- **Cloudflare (recommended for static hosting + live MCP):** the repo ships a Cloudflare Worker MCP endpoint (`worker/`) with `wrangler.jsonc` serving the static PWA build and the live `/mcp` Streamable HTTP endpoint from the same domain. Deploy with `npm run deploy:cf`; develop locally with `npm run cf:dev`. See [MCP deployment](docs/MCP_DEPLOYMENT.md).
+- **Remote MCP (Vercel):** alternatively deploy the included `api/mcp.ts` Node.js Function with the included `vercel.json`. Static hosts such as GitHub Pages and the current AI Studio static deployment cannot execute MCP POST requests.
 - Remote MCP deliberately does not expose the browser code runner. Arbitrary code execution is kept in the user's browser IDE and is not executed inside a public Node.js function.
 
 ## Plugin factory

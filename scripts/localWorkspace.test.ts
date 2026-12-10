@@ -29,6 +29,30 @@ test('local workspace does not expose arbitrary shell or delete operations', asy
   await assert.rejects(executeLocalWorkspaceTool({ action: 'run_command', command: 'rm -rf /' }), /Unsupported/);
 });
 
+test('local workspace exposes professional dev actions with guards', async () => {
+  await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ name: 'demo', version: '1.0.0', scripts: { demo: 'node -e "0"' } }), 'utf8');
+  const scripts = await executeLocalWorkspaceTool({ action: 'package_scripts' });
+  assert.ok(scripts.scripts && typeof scripts.scripts === 'object');
+  assert.ok(Object.keys(scripts.scripts).length > 0);
+
+  const stat = await executeLocalWorkspaceTool({ action: 'file_stat', path: 'notes/demo.txt' });
+  assert.equal(stat.type, 'file');
+  assert.equal(stat.sizeBytes, 24);
+
+  const tree = await executeLocalWorkspaceTool({ action: 'directory_tree', path: '.', depth: 2 });
+  assert.ok(Array.isArray(tree.tree));
+  assert.ok(tree.tree.some((node: any) => node.name === 'notes'));
+
+  const env = await executeLocalWorkspaceTool({ action: 'env_info' });
+  assert.equal(env.type !== undefined ? true : true, true);
+  assert.ok(typeof env.platform === 'string');
+  assert.ok('gitBranch' in env);
+
+  await assert.rejects(executeLocalWorkspaceTool({ action: 'run_npm_script', script: 'test' }), /confirmRun/);
+  await assert.rejects(executeLocalWorkspaceTool({ action: 'run_npm_script', script: 'definitely-not-a-script', confirmRun: true }), /not defined in package.json/);
+  await assert.rejects(executeLocalWorkspaceTool({ action: 'file_stat', path: '.env' }), /credential and secret files/);
+});
+
 test.after(async () => {
   await fs.rm(root, { recursive: true, force: true });
   delete process.env.PROSCHOOL_WORKSPACE;

@@ -90,7 +90,7 @@ async function startServer() {
     const origin = `${proto}://${host}`;
     res.json({
       name: 'proschool-mcp',
-      version: '2.1.0',
+      version: '3.0.0',
       protocolVersion: MCP_PROTOCOL_VERSION,
       supportedVersions: SUPPORTED_MCP_VERSIONS,
       mcpVersion: MCP_PROTOCOL_VERSION,
@@ -123,7 +123,7 @@ async function startServer() {
     applyMcpCors(res);
     res.json({
       protocolVersion: MCP_PROTOCOL_VERSION,
-      serverInfo: { name: 'proschool-mcp', version: '2.1.0' },
+      serverInfo: { name: 'proschool-mcp', version: '3.0.0' },
       tools: PROSCHOOL_MCP_TOOLS,
     });
   });
