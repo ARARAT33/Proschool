@@ -66,6 +66,19 @@ Configure a local MCP client to launch the repository command. Example configura
 The stdio transport reads one JSON-RPC message per line and writes protocol responses to stdout. Diagnostic messages must go to stderr. The local transport exposes the same safe tools as the remote HTTP endpoint; server-side code execution remains disabled. This option does not make MCP remotely accessible over the internet.
 
 
+### Professional toolset (server v3.0.0)
+
+The MCP server registers the following tools; all of them are pure functions or guarded network calls, so they also work from the static site's in-browser bridge and from the downloadable standalone server:
+
+- `proschool_search_catalog`, `proschool_search_sources`, `proschool_translate_text`, `proschool_get_curriculum`, `proschool_get_book` — learning and research catalog tools.
+- `proschool_execute_code` — browser/IDE-only sandboxed runner (removed from every remote HTTP tool list).
+- `proschool_ide_diagnostics`, `proschool_generate_blueprint`, `proschool_verify_credential`, `proschool_ai_train_mlp` — static analysis, scaffolding, credential, and ML tools.
+- `proschool_developer_tools` — 23 stateless operations: SHA-256, Base64/hex/binary/HTML encodings, slugify, Morse, CRC32, FNV-1a64, chmod, cron, password entropy, XML/SQL formatting, security scanning, code complexity, IPv4 subnets, Shannon entropy, JWT decoding.
+- `proschool_data_transform` — 26 operations: JSON format/validate/minify, JSON↔YAML, JSON↔CSV, TypeScript interfaces, URL parsing/encoding, regex testing, UUID v4, timestamps, WCAG color contrast, number bases, line diffs, HTML→JSX, CSS→SCSS, API client snippets, Caesar/Vigenère/XOR ciphers, SHA-1/384/512.
+- `proschool_http_request` — guarded HTTP(S) inspector: method allowlist, loopback/private-IP blocking, timeout, response-size cap.
+- `proschool_dns_lookup` — DNS-over-HTTPS (Google or Cloudflare) for A/AAAA/CNAME/MX/TXT/NS/SOA records.
+- `proschool_ip_intel` — offline IPv4/IPv6 classification and CIDR membership with subnet details.
+
 ### Local workspace and safe command tools
 
 The stdio server additionally exposes `proschool_local_workspace`. Its workspace root is the configured `cwd` (or `PROSCHOOL_WORKSPACE` environment variable). It can:
@@ -74,6 +87,19 @@ The stdio server additionally exposes `proschool_local_workspace`. Its workspace
 - read text files up to 2 MB;
 - search literal text in a bounded set of workspace files;
 - create or overwrite a text file up to 1 MB only when `confirmWrite=true` is supplied, and require `confirmOverwrite=true` for an existing file;
+- inspect file metadata (`file_stat`) and bounded directory trees (`directory_tree`, depth ≤ 4);
+- read the project's npm scripts (`package_scripts`);
+- run an npm script only when it is already defined in `package.json` **and** `confirmRun=true` is supplied (`run_npm_script`), with a 10-minute timeout and capped output;
+- report platform, CPU, memory, Node version, and Git branch (`env_info`);
 - run a fixed read-only set of diagnostics: Git status/diff/log and Node/Python/Bun version checks.
 
 It deliberately has no delete operation and no arbitrary shell-string execution. Paths are restricted to the configured workspace, symbolic links and Git/build folders are rejected, credential files such as `.env` and private keys are hidden, and the tool is not exposed by the remote HTTP MCP endpoint. This is a safer starting point for local computer workflows; it is not unrestricted operating-system control.
+
+### Downloadable zero-install servers
+
+MCP Studio can download two self-contained scripts that execute the developer, data-transform, HTTP, DNS, and IP tools locally without installing PROSCHOOL:
+
+- **stdio Server (.mjs)** — drop into Claude Desktop, Cursor, VS Code, Windsurf, or Gemini CLI as a stdio server.
+- **Local HTTP Bridge (.mjs)** — run `node proschool-local-http-mcp.mjs` and point any MCP client at `http://127.0.0.1:8787/mcp`; it binds to loopback only.
+
+Both scripts are generated from `src/utils/mcpEngine.ts` (`generateStandaloneMcpServerScript` / `generateLocalHttpMcpServerScript`) and share one tool runtime, so their behavior matches the full engine for the supported operations.
