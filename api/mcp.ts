@@ -7,7 +7,7 @@ import {
   PROSCHOOL_MCP_PROMPTS,
   PROSCHOOL_MCP_RESOURCES,
   PROSCHOOL_MCP_TOOLS,
-} from '../src/utils/mcpEngine.js';
+} from '../src/utils/mcpEngine.ts';
 
 type VercelRequest = IncomingMessage & {
   body?: unknown;
